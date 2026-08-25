@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Termux/build artifacts
+swapfile
+cargo-target/
+*.log
+
+# Editor/OS
+.DS_Store
+*.swp
+wheels/
