@@ -1,19 +1,33 @@
-# Installing OpenViking on Termux (Android/ARM64)
+# Installing OpenViking on Termux (Android/ARM64) — incl. DeepSeek Harness wiring
 
 > **Status: ✅ Working**  
 > Device: Xiaomi Redmi 12 5G (aarch64, 6 cores, 7.3 GB RAM, 8 GB swap)  
-> OpenViking version: 0.4.13  
-> Python: 3.14.6 · rustc: 1.98.0 · uv  
-> Date: August 2026
+> OpenViking: 0.4.13 · Python 3.14.6 · rustc 1.98.0 · uv · DSH 0.1.1-rc.2  
+> Last updated: 2026-08-25 (memory bundle wired into `dsh web`)
 
 ---
 
-## TL;DR — Quick start (if you just want it working)
+## Table of Contents
 
-If you don't want to read the whole guide, here is the shortest path that works.
-The rest of the document explains each step and every fix in detail.
+- [TL;DR — Quick Start](#tldr--quick-start)
+- [Part 1 — Install & Run the Server](#part-1--install--run-the-server)
+  - [Why All These Heavy Packages?](#why-all-these-heavy-packages)
+  - [System Requirements](#system-requirements)
+  - [Steps 1–14 (install, patch, build, configure, run)](#step-1--install-system-dependencies)
+- [Part 2 — Wiring into DeepSeek Harness (DSH memory plugin)](#part-2--wiring-into-deepseek-harness-dsh-memory-plugin)
+  - [The `grun` spawn bug](#the-grun-spawn-bug-mcp-tools-crash-invalid-elf-header)
+  - [Extras: shortcut, phone ping, maintenance](#extras-shortcut-phone-ping-maintenance)
+- [Reference](#reference) (packages, known issues, troubleshooting, contribution)
+
+---
+
+## TL;DR — Quick Start
+
+If you just want it working, this is the shortest path. The rest of the document
+explains each step and every fix in detail.
 
 ```bash
+# ===== Part 1: server =====
 # 1. One-time system setup
 pkg update && pkg install -y clang make cmake rust mold flang openssl libxml2 libxslt \
   libjpeg-turbo libpng libwebp libtiff zlib libffi python
@@ -25,38 +39,54 @@ source ~/build-env.sh
 # 4. Venv + build toolchain
 uv venv ~/openviking/.venv && uv pip install --python ~/openviking/.venv/bin/python \
   pip setuptools setuptools-scm wheel
-# 5. Build the binary wheels one batch at a time (Steps 5–10), then install
+# 5. Build the binary wheels one batch at a time (Steps 5–11), then install
 uv pip install --python ~/openviking/.venv/bin/python --no-build-isolation openviking
 # 6. Link libpython into openviking's own engine (Step 12)
-patchelf --add-needed libpython3.14.so ~/openviking/.venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so
-# 7. Configure + run
-openviking-server init && openviking-server doctor && openviking-server
+patchelf --add-needed libpython3.14.so \
+  ~/openviking/.venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so
+# 7. tzdata (Termux has no system zoneinfo; server crashes without it)
+~/openviking/.venv/bin/pip install tzdata
+# 8. Configure (write ~/.openviking/ov.conf, see Step 13) + validate + run
+~/Proyecto/run-openviking.sh doctor && ~/Proyecto/run-openviking.sh start
+
+# ===== Part 2: DSH memory plugin =====
+termux-fix-shebang ~/dsh-runtime/node/bin/*          # pnpm needs it (Termux)
+dsh plugin --profile web add @openviking/dsh-memory-plugin
+~/Proyecto/fix-dsh-spawns.sh                          # grun/execPath fix (REQUIRED)
+dsh --profile web --dump-config | grep -i openviking  # verify, then restart dsh web
 ```
 
 > **Even faster:** download the prebuilt wheels from the
 > [GitHub Releases](https://github.com/skoll43/openviking-termux-wheels/releases)
-> and skip Steps 5–10 entirely — see [README.md](README.md).
+> and skip Steps 5–11 entirely — see [README.md](README.md).
 
 ---
 
+# Part 1 — Install & Run the Server
+
 ## Why All These Heavy Packages?
 
-OpenViking is an **agent-native context database** — a tiered memory stack (L0 abstract / L1 overview / L2 details) exposed as a `viking://` filesystem. Under the hood it needs:
+OpenViking is an **agent-native context database** — a tiered memory stack
+(L0 abstract / L1 overview / L2 details) exposed as a viking://-style virtual
+filesystem. Under the hood it needs:
 
-- **Rust extensions** (`pydantic-core`, `cryptography`, `xxhash`, `tokenizers`, `tiktoken`, …) — the vector index, crypto, and fast tokenization.
+- **Rust extensions** (`pydantic-core`, `cryptography`, `xxhash`, `tokenizers`,
+  `tiktoken`, …) — the vector index, crypto, and fast tokenization.
 - **tree-sitter + 12 language grammars** — parse source code into syntax trees.
 - **grpcio** — OpenTelemetry trace export.
 - **lxml / pillow / aiohttp** — document parsing and async I/O.
 
-None of these publish wheels for the `aarch64-linux-android` platform, so every binary package must be compiled from source on-device (or cross-compiled).
-
----
+None of these publish wheels for the `aarch64-linux-android` platform, so every
+binary package must be compiled from source on-device (or cross-compiled).
 
 ## Why This Document Exists
 
-Termux's pip only accepts `android_*` platform tags, so **every binary dependency builds from source**. This guide captures the full recipe and every fix discovered — including several **new** breakages introduced by Python 3.14 / rustc 1.98 / the modern Termux toolchain that did not exist in the [aider-chat guide](../aider-chat-termux-wheels/GUIDE.md) (Feb 2026).
-
----
+Termux's pip only accepts `android_*` platform tags, so **every binary
+dependency builds from source**. This guide captures the full recipe and every
+fix discovered — including breakages introduced by Python 3.14 / rustc 1.98 /
+the modern Termux toolchain that did not exist in the
+[aider-chat guide](../aider-chat-termux-wheels/GUIDE.md) (Feb 2026), plus the
+2026-08-25 additions for wiring the whole thing into DeepSeek Harness.
 
 ## System Requirements
 
@@ -173,7 +203,7 @@ cd ~/openviking
 .venv/bin/pip wheel --no-deps -w ~/wheels/ov314 \
   pydantic-core xxhash jiter rpds-py cryptography fastuuid tiktoken
 
-# tree-sitter grammars (see Step 8 for the three that need patching)
+# tree-sitter grammars (see Step 8 for the ones that need patching)
 .venv/bin/pip wheel --no-deps -w ~/wheels/ov314 \
   tree-sitter-python tree-sitter-javascript tree-sitter-typescript \
   tree-sitter-java tree-sitter-cpp tree-sitter-rust tree-sitter-go \
@@ -325,13 +355,13 @@ export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_OPT_LEVEL=2
 uv pip install --python .venv/bin/python --no-build-isolation openviking
 ```
 
-> The tiered L0/L1/L2 memory stack and `viking://` filesystem are **not**
-> feature-gated — dropping `s3`/`cache-redis` only removes cloud storage
+> The tiered L0/L1/L2 memory stack and the viking:// virtual filesystem are
+> **not** feature-gated — dropping `s3`/`cache-redis` only removes cloud storage
 > backends, which a phone-hosted instance does not need.
 
 ---
 
-## Step 12 — Fix OpenViking's own native libs & configure
+## Step 12 — Fix OpenViking's own native libs
 
 The freshly-built OpenViking native engine has the same libpython-link issue
 (Step 7). Fix in place with patchelf:
@@ -341,13 +371,103 @@ patchelf --add-needed libpython3.14.so \
   .venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so
 ```
 
-Then verify and configure:
+Then add the **tzdata** module (Termux ships no system zoneinfo; without it the
+server boots, prints *"running on 127.0.0.1:1933"* and then dies with
+`ZoneInfoNotFoundError`):
 
 ```bash
-.venv/bin/openviking-server doctor   # Python PASS, Native Engine PASS, AGFS PASS
-.venv/bin/openviking-server init     # interactive wizard: pick provider, add keys
-.venv/bin/openviking-server          # start on 127.0.0.1:1933
+.venv/bin/pip install tzdata
 ```
+
+Sanity-check both:
+
+```bash
+readelf -d .venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so | grep libpython
+.venv/bin/python -c "from zoneinfo import ZoneInfo; print(ZoneInfo('America/Santiago'))"
+```
+
+---
+
+## Step 13 — Configure the server (`~/.openviking/ov.conf`)
+
+`openviking-server init` is an interactive wizard (cloud / Ollama / local /
+manual). For a scripted setup, write the file directly. This is the config that
+works on this device (Voyage embeddings + DeepSeek for summaries — see
+"why these choices" below):
+
+```json
+{
+  "storage": { "workspace": "/data/data/com.termux/files/home/.openviking/data" },
+  "embedding": {
+    "dense": {
+      "provider": "voyage",
+      "model": "voyage-4-lite",
+      "api_base": "https://api.voyageai.com/v1",
+      "api_key": "pa-..."
+    }
+  },
+  "vlm": {
+    "provider": "openai",
+    "model": "deepseek-chat",
+    "api_base": "https://api.deepseek.com/v1",
+    "api_key": "sk-..."
+  }
+}
+```
+
+```bash
+chmod 600 ~/.openviking/ov.conf        # it holds API keys
+```
+
+Why these choices:
+
+- **Embeddings → Voyage**: OpenViking has a *native* `voyage` provider
+  (`models/embedder/voyage_embedders.py`, default model `voyage-4-lite`, dim 1024,
+  OpenAI-compatible `https://api.voyageai.com/v1`). Voyage has a generous free
+  tier — ideal for a personal memory vault. (Alternatives: VolcEngine/BytePlus/
+  OpenAI keys, local Ollama, or the built-in llama.cpp CPU embedder.)
+- **VLM role → DeepSeek**: DeepSeek's API is **text-only** (no embeddings, no
+  vision), but it is OpenAI-compatible, so it works as OpenViking's *VLM* for
+  text summarization / memory extraction with `provider: "openai"` +
+  `api_base: https://api.deepseek.com/v1`. Skip vision entirely.
+- **Auth**: no `server` section → dev mode, loopback only. The DSH plugin's
+  local-mode defaults (`http://127.0.0.1:1933`, no token) match this exactly.
+
+Validate with `openviking-server doctor` (it performs a **real probe** against
+the embedding API):
+
+```text
+Config: PASS · Python: PASS · Native Engine: PASS · AGFS: PASS
+Embedding: PASS voyage/voyage-4-lite api_base=https://api.voyageai.com/v1 probe ok (dimension=1024)
+VLM: PASS openai/deepseek-chat · Ollama: PASS not configured
+All checks passed.
+```
+
+---
+
+## Step 14 — Run & manage the server
+
+Use the helper script `~/Proyecto/run-openviking.sh`
+(`start | stop | status | doctor | log`). It sets a wake lock, starts the server
+with `nohup`, and **polls `/health` for up to ~40 s** — cold start on this phone
+takes ~15 s, so don't panic if the first check fails.
+
+```bash
+~/Proyecto/run-openviking.sh start     # → UP: {"status":"ok","healthy":true,...}
+~/Proyecto/run-openviking.sh status
+~/Proyecto/run-openviking.sh log
+```
+
+Plain equivalent:
+
+```bash
+nohup ~/openviking/.venv/bin/openviking-server >> ~/.openviking/server.log 2>&1 &
+curl http://127.0.0.1:1933/health
+```
+
+> **`pkill -f openviking-server` trap**: the pattern matches your *own* shell
+> command line and kills it. The helper excludes `$$`/`$PPID`; when doing it
+> by hand, kill the exact PID from `pgrep -af '\.venv/bin/openviking-server'`.
 
 ---
 
@@ -363,6 +483,137 @@ Then verify and configure:
 
 ---
 
+# Part 2 — Wiring into DeepSeek Harness (DSH memory plugin)
+
+The official memory bundle is **`@openviking/dsh-memory-plugin`** — a Cordis
+plugin that runs *inside* the `dsh web` profile. Once installed, every DSH
+session:
+
+- gets an **OpenViking context injection** at the top (`<openviking-context>`)
+  with an index of available memories,
+- has the model-facing **`mcp__openviking__*` MCP tool set** (via a stdio
+  proxy), plus the **`openviking-memory` skill**,
+- **captures** session messages and **commits** them to OpenViking on a token
+  threshold (queued writes replay at next start), so memory is cross-session.
+
+Each DSH session maps to `dsh-<session-id>` in OpenViking; subagents get their
+own session. Credentials resolve from `OPENVIKING_*` env → `~/.openviking/ovcli.conf`
+→ `~/.openviking/ov.conf`. Pure local mode (`http://127.0.0.1:1933`, dev auth)
+needs **no** `ovcli.conf` and no API token.
+
+## Prerequisites
+
+```bash
+# pnpm is required by `dsh plugin`. dsh-runtime's node scripts use the
+# `#!/usr/bin/env` shebang, which does not exist on Termux — fix once:
+termux-fix-shebang ~/dsh-runtime/node/bin/*
+pnpm --version   # 11.23.0
+```
+
+## 1. Server up
+
+Complete Part 1 first: `~/Proyecto/run-openviking.sh doctor && ... start`.
+
+## 2. Install the bundle into the `web` profile
+
+```bash
+dsh plugin --profile web add @openviking/dsh-memory-plugin   # @openviking/dsh-memory-plugin@0.2.x
+dsh --profile web --dump-config | grep -A6 openviking-memory
+# - id: openviking-memory
+#   name: '@deepseek-ai/cordis-plugin-group'
+#   group: true
+#   isolate: { openvikingMemory: true }
+#   config: [ { id: openviking-memory-runtime, name: '@openviking/dsh-memory-plugin' } ]
+```
+
+## 3. The `grun` spawn bug — REQUIRED fix (`mcp__openviking__*` tools crash)
+
+After installing the bundle, restarting `dsh web` shows the *context injection*
+working (the host side talks HTTP to the server), but the MCP proxy floods the
+console with:
+
+```text
+.../servers/mcp-proxy.mjs: error while loading shared libraries: .../mcp-proxy.mjs: invalid ELF header
+```
+
+**Root cause:** `dsh` runs node through `grun` (the glibc loader). Under the
+loader, `/proc/self/exe` resolves to `ld-linux-aarch64.so.1`, so
+**`process.execPath` inside dsh is the loader, not node**. Anything that spawns
+`process.execPath` then executes:
+
+- `ld-linux <script>` → `error while loading shared libraries: ... invalid ELF header` (MCP proxy)
+- `ld-linux --input-type=module ...` → `unrecognized option` (web-app browser opener)
+
+Verify: `grun ~/dsh-runtime/node/bin/node -e "console.log(process.execPath)"`
+prints the loader path.
+
+**Fix:** patch the installed packages so a command that *looks like the glibc
+loader* is replaced by the real node (`~/dsh-runtime/node/bin/node`, env
+override `DSH_NODE_BIN` / `OPENVIKING_MCP_NODE`). `~/Proyecto/fix-dsh-spawns.sh`
+applies it idempotently to:
+
+- `~/.dsh/profiles/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js`
+  (and the runtime `.pnpm` copy — pnpm hardlinks them, one edit covers both)
+- `~/.dsh/profiles/web/node_modules/@openviking/dsh-memory-plugin/mcp.mjs`
+- the `dsh-web-app` `lib/index.js` browser launcher
+
+```bash
+~/Proyecto/fix-dsh-spawns.sh
+```
+
+**Re-run `fix-dsh-spawns.sh` after any plugin update or profile reinstall.**
+
+## 4. Restart `dsh web`
+
+```bash
+# stop the running web app (Ctrl+C / close the session), then:
+dsh web
+# or just tap the dsh-web home-screen shortcut (see Extras)
+```
+
+## 5. Verify
+
+- `dsh --profile web --dump-config | grep -i openviking` → the group is composed.
+- New sessions show the `<openviking-context>` injection at the top.
+- The model has `mcp__openviking__*` tools. Full MCP handshake lists:
+  `find, search, recall, read, list, remember, add_resource, list_watches,
+  cancel_watch, grep, glob, forget, health`.
+- Ask something from an earlier session — it should recall. Debug with
+  `OV_DEBUG_LOG=~/ov-dsh.log`.
+
+## Extras: shortcut, phone ping, maintenance
+
+| Helper | Purpose |
+|---|---|
+| `~/Proyecto/run-openviking.sh` | start/stop/status/doctor/log for the server |
+| `~/Proyecto/fix-dsh-spawns.sh` | re-apply the grun spawn patch after updates |
+| `~/.shortcuts/dsh-web.sh` | home-screen shortcut (Termux:Widget): wake-lock → ensure OpenViking up → `dsh web` → auto-open `http://127.0.0.1:3080` |
+| `~/Proyecto/ping-phone.sh` | `termux-notification` ping (sound+vibrate, optional `--speak` TTS) when the agent needs input |
+
+Maintenance checklist after a phone reboot or package update:
+
+```bash
+~/Proyecto/run-openviking.sh start        # server is not auto-started
+termux-fix-shebang ~/dsh-runtime/node/bin/*   # if pnpm/dsh breaks again
+~/Proyecto/fix-dsh-spawns.sh              # if the plugin was updated
+```
+
+Final architecture:
+
+```
+dsh web (profile web)
+  └─ @openviking/dsh-memory-plugin   ← context injection + capture + recall
+       └─ MCP stdio proxy (grun fix) ← mcp__openviking__* (13 tools)
+            └─ openviking-server 0.4.13 @ 127.0.0.1:1933
+                 ├─ voyage-4-lite (embeddings)
+                 ├─ deepseek-chat (summaries / "VLM")
+                 └─ ~/.openviking/data (persistent memory vault)
+```
+
+---
+
+# Reference
+
 ## Known Issues & Fixes
 
 | Error | Cause | Fix |
@@ -377,9 +628,12 @@ Then verify and configure:
 | `ares_config.h not found` (grpcio) | no android branch in setup.py | patch setup.py (Step 9) |
 | wheels rejected by pip | (obsolete) old pythons needed linux_aarch64 retag | python 3.14 accepts `android_24_arm64_v8a` natively |
 | Signal 9 / OOM killed | parallel builds exhaust RAM | build one at a time; 8 GB swap |
-| server "silent, no output, no port" without config | correct behavior — needs `ov.conf` | run `openviking-server init` first |
-
----
+| server "silent, no output, no port" without config | correct behavior — needs `ov.conf` | run `openviking-server init` or write `ov.conf` (Step 13) |
+| server crashes at startup: `ZoneInfoNotFoundError: 'No time zone found with key <tz>'` | Termux has no system tzdata; Python `zoneinfo` needs the `tzdata` PyPI package | `pip install tzdata` inside the venv (Step 12) |
+| `pkill -f openviking-server` kills the caller shell | the pattern matches the caller's own `bash -c` cmdline | exclude `$$` / `$PPID` (see `run-openviking.sh`) |
+| `mcp-proxy.mjs: error while loading shared libraries: ... invalid ELF header` | `process.execPath` is the glibc loader under `grun`, not node | run `~/Proyecto/fix-dsh-spawns.sh` (Part 2, §3) |
+| `ld-linux-aarch64.so.1: unrecognized option '--input-type=module'` | web-app browser opener spawns `process.execPath` = loader | same `fix-dsh-spawns.sh` patch |
+| `dsh: pnpm not found on PATH` / `npm: /usr/bin/env: bad interpreter` | dsh-runtime scripts use `#!/usr/bin/env`, missing on Termux | `termux-fix-shebang ~/dsh-runtime/node/bin/*` |
 
 ## Tips for Surviving Long Builds on Android
 
@@ -389,12 +643,7 @@ Then verify and configure:
 - If a build dies, rerun — `CARGO_TARGET_DIR` resumes compiled Rust.
 - Don't write build outputs to `/tmp` (Android `/tmp` is read-only/`noexec`); use `$PREFIX/tmp` or `$HOME`.
 
----
-
 ## Troubleshooting (step-by-step diagnosis)
-
-If something fails, work through these in order. Each entry shows the exact
-error, what it means, and the one-line fix.
 
 ### 1. "dlopen failed: cannot locate symbol PyExc_TypeError / PyModule_Type / _Py_NoneStruct"
 
@@ -442,11 +691,7 @@ vendored libarchive doesn't build on Android). You should never need the pip
 **Meaning:** tokenizers' `esaxx-rs` C++ needs API 30; the libc++ guard checks
 `__ANDROID_MIN_SDK_VERSION__` (not `__ANDROID_API__`).
 
-**Fix:** add to CFLAGS/CXXFLAGS:
-
-```bash
--D__ANDROID_MIN_SDK_VERSION__=30
-```
+**Fix:** add to CFLAGS/CXXFLAGS: `-D__ANDROID_MIN_SDK_VERSION__=30`
 
 ### 5. "use of unresolved module machine_id" (machine-uid crate)
 
@@ -479,13 +724,30 @@ See Step 9.
 
 **Meaning:** not a bug — there is no `~/.openviking/ov.conf` yet.
 
-**Fix:** run `openviking-server init` first, then `openviking-server doctor`.
+**Fix:** write `ov.conf` (Step 13) or run `openviking-server init`, then
+`openviking-server doctor`.
 
 ### 10. `uv venv` has no `pip`
 
 **Meaning:** uv's default venv is unseeded.
 
 **Fix:** `uv pip install --python .venv/bin/python pip`.
+
+### 11. Server dies at startup: `ZoneInfoNotFoundError: 'No time zone found with key America/Santiago'`
+
+**Meaning:** Python's `zoneinfo` needs either the system tz database or the
+`tzdata` PyPI package; Termux has neither by default. The server prints
+*"running on 127.0.0.1:1933"* then crashes during collection startup.
+
+**Fix:** `~/openviking/.venv/bin/pip install tzdata` (Step 12).
+
+### 12. MCP tools missing / console floods `invalid ELF header` (after bundle install)
+
+**Meaning:** the `grun` spawn bug — `process.execPath` is the glibc loader.
+The HTTP-based context injection still works (that's how you can see
+`<openviking-context>` while the tools crash).
+
+**Fix:** `~/Proyecto/fix-dsh-spawns.sh`, then restart `dsh web` (Part 2, §3–4).
 
 ---
 
@@ -498,6 +760,8 @@ See Step 9.
 3. **machine-uid**: `pub use machine_id` should be `#[cfg]`-gated.
 4. **openviking**: consider making `s3`/`cache-redis` opt-in, not default features.
 5. **termux-packages**: submit an `openviking` recipe (see `termux-recipe/`).
+6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
+   processes should resolve the *real* node binary instead of `process.execPath`.
 
 ---
 
@@ -512,4 +776,6 @@ If this guide saved you hours of compilation, consider buying me a coffee:
 ---
 
 *Document started: August 24, 2026*  
-*OpenViking 0.4.13 confirmed working on Android aarch64*
+*OpenViking 0.4.13 confirmed working on Android aarch64*  
+*2026-08-25: DeepSeek Harness memory bundle wired in — config (Voyage + DeepSeek),
+tzdata fix, run/fix/ping helpers, home-screen shortcut, and the `grun` spawn fix.*

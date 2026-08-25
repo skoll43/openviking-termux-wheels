@@ -1,5 +1,3 @@
-# Maintained with ❤️ — if this package saved you time:
-# https://www.buymeacoffee.com/Lukl
 TERMUX_PKG_HOMEPAGE=https://github.com/yaml/pyyaml
 TERMUX_PKG_DESCRIPTION="YAML parser and emitter for Python"
 TERMUX_PKG_LICENSE="MIT"

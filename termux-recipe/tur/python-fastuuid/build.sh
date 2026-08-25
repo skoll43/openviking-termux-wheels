@@ -1,12 +1,10 @@
-# Maintained with ❤️ — if this package saved you time:
-# https://www.buymeacoffee.com/Lukl
 TERMUX_PKG_HOMEPAGE=https://github.com/thedrow/fastuuid
 TERMUX_PKG_DESCRIPTION="Fast UUID generator"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_MAINTAINER="@termux-user-repository"
 TERMUX_PKG_VERSION="0.14.0"
-TERMUX_PKG_SRCURL="https://files.pythonhosted.org/packages/c3/7d/d9daedf0f2ebcacd20d599928f8913e9d2aea1d56d2d355a93bfa2b611d7/fastuuid-0.14.0.tar.gz"
-TERMUX_PKG_SHA256="178947fc2f995b38497a74172adee64fdeb8b7ec18f2a5934d037641ba265d26"
+TERMUX_PKG_SRCURL="https://github.com/fastuuid/fastuuid/archive/refs/tags/0.14.0.tar.gz"
+TERMUX_PKG_SHA256=f702cc34a5509e7bc5b2a38de83dea105558e81a562b149cf92f526ba771f38f
 TERMUX_PKG_BUILD_IN_SRC=true
 TERMUX_PKG_DEPENDS="python, python-pip"
 TERMUX_PKG_PYTHON_COMMON_BUILD_DEPS="maturin"

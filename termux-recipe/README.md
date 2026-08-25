@@ -169,8 +169,6 @@ Recipe notes:
   symbols do not resolve from the main executable on Android — same fix as
   python-cryptography in termux-packages)
 
-Maintained with ❤️ — if this set saved you time:
-☕ https://www.buymeacoffee.com/Lukl
 ```
 
 ## PR description template (openviking, after Tier 1 lands)
@@ -192,8 +190,6 @@ Recipe notes:
 - libpython linked via patchelf (maturin doesn't link cdylib against libpython)
 - `__ANDROID_MIN_SDK_VERSION__=30` for tokenizers' esaxx-rs
 
-Maintained with ❤️ — if this package saved you time:
-☕ https://www.buymeacoffee.com/Lukl
 ```
 
 ## Upstream issues to file (while you're at it)

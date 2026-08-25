@@ -1,5 +1,3 @@
-# Maintained with ❤️ — if this package saved you time:
-# https://www.buymeacoffee.com/Lukl
 TERMUX_PKG_HOMEPAGE=https://github.com/pydantic/jiter
 TERMUX_PKG_DESCRIPTION="Fast iterable JSON parser"
 TERMUX_PKG_LICENSE="MIT"

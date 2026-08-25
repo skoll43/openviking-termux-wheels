@@ -7,7 +7,11 @@ TERMUX_PKG_SRCURL="https://files.pythonhosted.org/packages/cd/41/5e1a4bb12aac5f1
 TERMUX_PKG_SHA256="c995fba777f1ea992f090f9236e9284cf7a5d1a0130dd5a3d82c598cacd76838"
 TERMUX_PKG_BUILD_IN_SRC=true
 TERMUX_PKG_DEPENDS="python, python-pip"
-TERMUX_PKG_PYTHON_COMMON_BUILD_DEPS="maturin"
+TERMUX_PKG_PYTHON_COMMON_BUILD_DEPS="maturin, uv"
+
+termux_step_make() {
+	: # skip upstream Makefile (uv/lint/mypy/test targets are dev-only; cross-pip builds the wheel)
+}
 
 termux_step_configure() {
 	termux_setup_rust

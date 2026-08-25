@@ -1,5 +1,3 @@
-# Maintained with ❤️ — if this package saved you time:
-# https://www.buymeacoffee.com/Lukl
 # Termux package recipe: openviking
 #
 # Modeled on packages/python-cryptography/build.sh — OpenViking is also a

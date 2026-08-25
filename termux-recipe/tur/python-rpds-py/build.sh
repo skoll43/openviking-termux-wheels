@@ -1,5 +1,3 @@
-# Maintained with ❤️ — if this package saved you time:
-# https://www.buymeacoffee.com/Lukl
 TERMUX_PKG_HOMEPAGE=https://github.com/crate-py/rpds
 TERMUX_PKG_DESCRIPTION="Python bindings to Rust persistent data structures (rpds)"
 TERMUX_PKG_LICENSE="MIT"
