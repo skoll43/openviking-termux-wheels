@@ -19,7 +19,7 @@ cross-build (maturin or setuptools) with the libpython-link fix.
 
 ## Common TODOs before any of these are PR-ready
 
-1. **SHA256** — download the tarball and replace `TODO_REPLACE_WITH_SHA256`.
+1. ~~**SHA256**~~ — ✅ filled (computed Aug 2026). Re-verify with `sha256sum` if you change versions.
 2. **License** — verify the SPDX identifier against the repo (fastuuid's
    license needs a manual check — PyPI metadata is empty).
 3. **Build test** — run each in termux's Docker builder:

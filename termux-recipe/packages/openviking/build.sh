@@ -30,7 +30,7 @@ TERMUX_PKG_LICENSE_FILE="LICENSE"
 TERMUX_PKG_MAINTAINER="@skoll43"
 TERMUX_PKG_VERSION="0.4.13"
 TERMUX_PKG_SRCURL="https://github.com/volcengine/OpenViking/archive/refs/tags/v${TERMUX_PKG_VERSION}.tar.gz"
-TERMUX_PKG_SHA256="TODO_REPLACE_WITH_SHA256_OF_TARBALL"  # sha256sum after download
+TERMUX_PKG_SHA256="6f01f5373d0f3e0ad1f823419df7fdb54e8047e4112ce8b0c7bfa9acd8899d01_OF_TARBALL"  # sha256sum after download
 TERMUX_PKG_BUILD_IN_SRC=true
 # Existing heavy native deps in termux-packages:
 TERMUX_PKG_DEPENDS="python, python-grpcio, python-tokenizers, python-tiktoken, python-brotli, python-pillow, python-psutil, python-cryptography, python-lxml"
