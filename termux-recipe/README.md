@@ -67,10 +67,10 @@ opentelemetry-*, loguru, argon2-cffi, mcp, pathspec, grep-ast, … (see build.sh
 
 ### Recommended submission order
 
-1. **Tier 1 — Rust/C extensions with no python deps**: `python-cffi`,
-   `python-regex`, `python-markupsafe`, `python-pyyaml`, `python-xxhash`,
-   `python-jiter`, `python-rpds-py`, `python-fastuuid`, `python-orjson`,
-   `python-watchfiles`.
+1. **Tier 1 — Rust/C extensions with no python deps** — ✅ **recipes scaffolded
+   in [`packages/`](packages/README.md)**: `python-cffi`, `python-pyyaml`,
+   `python-markupsafe`, `python-regex`, `python-xxhash`, `python-jiter`,
+   `python-rpds-py`, `python-fastuuid`, `python-orjson`, `python-watchfiles`.
 2. **Tier 2 — depend on Tier 1**: `python-pydantic-core`, `python-aiohttp`
    (+ `python-frozenlist`, `python-multidict`, `python-propcache`,
    `python-yarl`), `python-argon2-cffi-bindings`.
