@@ -1,7 +1,13 @@
-# Termux Package Recipe for OpenViking
+# Termux Package Recipes for OpenViking (+ Tier 1 deps)
 
-Recipe for submitting **OpenViking** to the official
-[termux-packages](https://github.com/termux/termux-packages) repository.
+Recipes for **OpenViking** and its native dependency set.
+
+**Primary strategy: TUR-first.** Recipes in [`tur/`](tur/) follow the
+[termux-user-repository](https://github.com/termux-user-repository/tur)
+layout and are ready to copy into a TUR fork. Recipes in [`packages/`](packages/)
+are the same set aimed at the official
+[termux-packages](https://github.com/termux/termux-packages) repository
+(port them after TUR acceptance).
 
 ## Status
 
@@ -105,33 +111,69 @@ is the community repo with a lower acceptance bar — it already hosts
 TUR recipe layout (from `tur/python-tokenizers`): same `build.sh` format,
 `TERMUX_PKG_MAINTAINER="@termux-user-repository"`.
 
-## How to submit (step by step)
+## How to submit — TUR-first (recommended)
+
+The `tur/` directory in this repo mirrors the TUR layout exactly
+(`tur/<name>/build.sh`). TUR already hosts `python-tokenizers` and
+`python-tiktoken`, so the OpenViking TUR recipe can depend on them directly.
 
 ```bash
-# 1. Fork + clone
-gh repo fork termux/termux-packages --clone
-cd termux-packages
+# 1. Fork + clone TUR
+gh repo fork termux-user-repository/tur --clone
+cd tur
 
-# 2. Copy this recipe in
-mkdir -p packages/openviking
-cp <this-repo>/termux-recipe/packages/openviking/build.sh packages/openviking/
+# 2. Copy the recipes in (all 11: 10 Tier 1 + openviking)
+cp <this-repo>/termux-recipe/tur/python-* ./tur/ -r
+cp <this-repo>/termux-recipe/tur/openviking ./tur/ -r
 
-# 3. Fill in the real SHA256
-curl -L https://github.com/volcengine/OpenViking/archive/refs/tags/v0.4.13.tar.gz -o /tmp/ov.tar.gz
-sha256sum /tmp/ov.tar.gz   # put this in TERMUX_PKG_SHA256
+# 3. Fill in the real SHA256s (each recipe has TODO_REPLACE_WITH_SHA256)
+for d in tur/python-cffi tur/python-pyyaml tur/python-markupsafe tur/python-regex \
+         tur/python-xxhash tur/python-jiter tur/python-rpds-py tur/python-fastuuid \
+         tur/python-orjson tur/python-watchfiles tur/openviking; do
+  echo "TODO: sha256sum the tarball in $d/build.sh"
+done
 
-# 4. Build-test it in termux's Docker builder (recommended)
-./scripts/run-docker.sh ./build-package.sh -I openviking
+# 4. Build-test each package (TUR has its own docker builder)
+./scripts/run-docker.sh ./build-package.sh -I python-cffi   # repeat per package
 
-# 5. Commit + PR
-git checkout -b add-openviking
-git add packages/openviking
-git commit -m "new package: openviking"
-git push origin add-openviking
-gh pr create --title "new package: openviking" --body-file pr-body.md
+# 5. Commit + PR (one PR for Tier 1 first, then openviking)
+git checkout -b add-openviking-deps
+git add tur/
+git commit -m "new packages: openviking dependency set (tier 1)"
+git push origin add-openviking-deps
+gh pr create --title "new packages: openviking deps (tier 1)" --body-file pr-body.md
 ```
 
-## PR description template
+### Official termux-packages later
+
+The `packages/` directory keeps the same recipes in the official layout
+(`@skoll43` maintainer, `packages/<name>/`). Once TUR proves the set works,
+port them over — the only differences are the maintainer field, the repo path,
+and that `python-tokenizers`/`python-tiktoken` also need official recipes.
+
+## PR description template (TUR)
+
+```markdown
+Adds the native dependency set for OpenViking
+(https://github.com/volcengine/OpenViking — agent-native context database,
+AGPL-3.0). These 10 packages are its Tier 1 native deps; the OpenViking recipe
+itself follows in a separate PR.
+
+Why package them: none ship aarch64-linux-android wheels on PyPI; each would
+compile from source on-device (Rust/cross-builds, hours on a phone).
+
+Recipe notes:
+- maturin/setuptools cross-builds following the existing python-tokenizers
+  recipe conventions
+- libpython linked via patchelf in termux_step_post_make_install (Py* data
+  symbols do not resolve from the main executable on Android — same fix as
+  python-cryptography in termux-packages)
+
+Maintained with ❤️ — if this set saved you time:
+☕ https://www.buymeacoffee.com/Lukl
+```
+
+## PR description template (openviking, after Tier 1 lands)
 
 ```markdown
 OpenViking is an agent-native context database (tiered L0/L1/L2 memory stack
@@ -144,11 +186,14 @@ source-build takes hours on-device; the official PyPI release ships no
 aarch64-linux-android wheels.
 
 Recipe notes:
-- maturin build modeled on packages/python-cryptography
+- maturin build modeled on python-cryptography
 - `s3`/`cache-redis` default features removed (local build)
 - workspace `lto=true` + `opt-level=3` disabled (rustc 1.98 ICE)
 - libpython linked via patchelf (maturin doesn't link cdylib against libpython)
 - `__ANDROID_MIN_SDK_VERSION__=30` for tokenizers' esaxx-rs
+
+Maintained with ❤️ — if this package saved you time:
+☕ https://www.buymeacoffee.com/Lukl
 ```
 
 ## Upstream issues to file (while you're at it)
