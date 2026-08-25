@@ -1,67 +1,141 @@
-# Termux Package Recipe for openviking
+# Termux Package Recipe for OpenViking
 
-Work-in-progress recipe for submitting **OpenViking** to the official
+Recipe for submitting **OpenViking** to the official
 [termux-packages](https://github.com/termux/termux-packages) repository.
 
 ## Status
 
-- [x] `build.sh` skeleton (deps + flags)
-- [x] libpython-link fix (the critical import-time fix)
-- [x] LTO / target-cpu removal (rustc 1.98 ICE)
-- [x] grpcio android branch patch
-- [x] tree-sitter sdist scanner patches
-- [x] machine-uid android patch
-- [x] s3/redis feature removal (not needed on device)
-- [ ] Docker-based termux build system integration
-- [ ] SHA256 checksum verification
-- [ ] Automated import smoke tests
+| Task | State |
+|------|-------|
+| `build.sh` (maturin, modeled on python-cryptography) | ✅ done |
+| libpython-link fix (`patchelf --add-needed`) | ✅ done |
+| rustc 1.98 ICE workarounds (LTO off, opt-level 2) | ✅ done |
+| s3/redis default-feature removal | ✅ done |
+| `__ANDROID_MIN_SDK_VERSION__=30` (tokenizers/esaxx) | ✅ done |
+| SHA256 of source tarball | ⬜ TODO — compute before PR |
+| Docker build-system test (`./build-package.sh`) | ⬜ TODO |
+| Import smoke tests | ⬜ TODO |
 
-## Sketch (`packages/openviking/build.sh`)
+## ⚠️ Before you submit: the packaging policy
 
-```bash
-TERMUX_PKG_HOMEPAGE=https://openviking.ai
-TERMUX_PKG_DESCRIPTION="Agent-native context database (tiered memory stack)"
-TERMUX_PKG_LICENSE="AGPL-3.0"
-TERMUX_PKG_MAINTAINER="@you"
-TERMUX_PKG_VERSION="0.4.13"
-TERMUX_PKG_SRCURL=https://files.pythonhosted.org/packages/source/o/openviking/openviking-0.4.13.tar.gz
-TERMUX_PKG_DEPENDS="python, clang, cmake, rust, openssl, libxml2, libxslt, libjpeg-turbo, libpng, libwebp, libtiff"
-TERMUX_PKG_BUILD_IN_SRC=true
+termux-packages has a **packaging policy** (see `CONTRIBUTING.md`) that says
+packages *"installable through language-specific package managers"* (pip) are
+normally **not accepted**. The exception is packages whose native extensions
+are impractical to build on-device — that's why `python-numpy`, `python-scipy`,
+`python-tokenizers`, `python-cryptography`, `python-grpcio`, etc. *are* in the
+repo. OpenViking qualifies: it needs a Rust workspace (with the AWS SDK in its
+default features!), 12 tree-sitter grammars, grpcio, and a vector engine.
 
-termux_step_pre_configure() {
-    export ANDROID_API_LEVEL=24
-    export CC=clang
-    export CXX=clang++
-    export LDFLAGS="-L$TERMUX_PREFIX/lib -lpython3.14"
-    export RUSTFLAGS="-C link-arg=-L$TERMUX_PREFIX/lib -C link-arg=-lpython3.14"
-    export CARGO_PROFILE_RELEASE_LTO=false
-    export CARGO_PROFILE_RELEASE_OPT_LEVEL=2
-    export CARGO_BUILD_JOBS=$(( $(nproc) / 2 ))
-    # Note: NO -C target-cpu=native, NO LTO (rustc 1.98 ICE)
-}
+In your PR description, lead with that: *"builds require cross-compiling a Rust
+workspace + tree-sitter grammars; a pip source-build takes hours on-device."*
 
-termux_step_make() {
-    # build deps as wheels first (see GUIDE.md for the full list + patches)
-    python -m pip wheel --no-deps -w wheels/ \
-        pyyaml cffi markupsafe regex argon2-cffi-bindings brotli lxml pillow \
-        pydantic-core xxhash jiter rpds-py cryptography fastuuid tiktoken \
-        tree-sitter tree-sitter-language-pack grpcio tokenizers \
-        # ... (full list + sdist patches in GUIDE.md)
-}
+## The dependency-bootstrap problem
 
-termux_step_make_install() {
-    python -m pip install --no-build-isolation --prefix "$TERMUX_PREFIX" .
-}
+A single OpenViking recipe cannot stand alone: it needs its native dependencies
+as separate termux packages (termux builds each package in isolation; pip
+cross-building them inside the OpenViking recipe is extremely slow and
+fragile).
+
+**Already in termux-packages** (declare as `TERMUX_PKG_DEPENDS`):
+
+```
+python-grpcio, python-tokenizers, python-tiktoken, python-brotli,
+python-pillow, python-psutil, python-cryptography, python-lxml
 ```
 
-## Known build issues (upstream reports)
+**Missing — need their own recipes first** (each is a `maturin` or `setuptools`
+build; each needs the same `patchelf --add-needed libpython` fix in
+`termux_step_post_make_install`):
 
-| Issue | Upstream |
-|-------|----------|
-| tree-sitter sdist missing scanner.c / scanner.h | tree-sitter-python, tree-sitter-c-sharp, tree-sitter-lua, tree-sitter-typescript, tree-sitter-php |
-| grpcio setup.py has no `android` branch (c-ares config) | grpc/grpc |
-| machine-uid 0.5.4 unconditional `pub use machine_id` | Hanaasagi/machine-uid |
-| openviking `s3`/`cache-redis` as default features | volcengine/OpenViking |
+```
+python-pydantic-core, python-tree-sitter, python-tree-sitter-language-pack,
+python-tree-sitter-python, python-tree-sitter-javascript, python-tree-sitter-typescript,
+python-tree-sitter-java, python-tree-sitter-cpp, python-tree-sitter-rust,
+python-tree-sitter-go, python-tree-sitter-c-sharp, python-tree-sitter-php,
+python-tree-sitter-lua, python-orjson, python-watchfiles, python-fastuuid,
+python-jiter, python-rpds-py, python-xxhash, python-aiohttp, python-regex,
+python-cffi, python-markupsafe, python-argon2-cffi-bindings
+```
+
+**Light / pure-Python** (bundle via `TERMUX_PKG_PYTHON_TARGET_DEPS`, exactly like
+`python-cryptography` bundles `cffi`):
+
+```
+pydantic, pyyaml, httpx, openai, fastapi, uvicorn, litellm, protobuf,
+opentelemetry-*, loguru, argon2-cffi, mcp, pathspec, grep-ast, … (see build.sh)
+```
+
+### Recommended submission order
+
+1. **Tier 1 — Rust/C extensions with no python deps**: `python-cffi`,
+   `python-regex`, `python-markupsafe`, `python-pyyaml`, `python-xxhash`,
+   `python-jiter`, `python-rpds-py`, `python-fastuuid`, `python-orjson`,
+   `python-watchfiles`.
+2. **Tier 2 — depend on Tier 1**: `python-pydantic-core`, `python-aiohttp`
+   (+ `python-frozenlist`, `python-multidict`, `python-propcache`,
+   `python-yarl`), `python-argon2-cffi-bindings`.
+3. **Tier 3 — tree-sitter set**: `python-tree-sitter` (base), then each grammar
+   (`-c-sharp`, `-php`, `-python`, `-lua`, `-typescript` need the missing
+   scanner source patches from GUIDE.md Step 8), then `python-tree-sitter-language-pack`.
+4. **Tier 4 — the app**: `openviking`.
+
+That is a *large* PR series. An alternative that maintainers sometimes accept:
+submit the whole set in one PR with a single commit per package.
+
+## How to submit (step by step)
+
+```bash
+# 1. Fork + clone
+gh repo fork termux/termux-packages --clone
+cd termux-packages
+
+# 2. Copy this recipe in
+mkdir -p packages/openviking
+cp <this-repo>/termux-recipe/packages/openviking/build.sh packages/openviking/
+
+# 3. Fill in the real SHA256
+curl -L https://github.com/volcengine/OpenViking/archive/refs/tags/v0.4.13.tar.gz -o /tmp/ov.tar.gz
+sha256sum /tmp/ov.tar.gz   # put this in TERMUX_PKG_SHA256
+
+# 4. Build-test it in termux's Docker builder (recommended)
+./scripts/run-docker.sh ./build-package.sh -I openviking
+
+# 5. Commit + PR
+git checkout -b add-openviking
+git add packages/openviking
+git commit -m "new package: openviking"
+git push origin add-openviking
+gh pr create --title "new package: openviking" --body-file pr-body.md
+```
+
+## PR description template
+
+```markdown
+OpenViking is an agent-native context database (tiered L0/L1/L2 memory stack
+exposed as a viking:// filesystem), AGPL-3.0, by Volcengine.
+
+Why package it despite the pip policy: its build compiles a Rust workspace
+(tokio, pyo3, plus the AWS SDK in the default features — disabled here) and
+depends on grpcio + 12 tree-sitter grammars + a vector engine. A pip
+source-build takes hours on-device; the official PyPI release ships no
+aarch64-linux-android wheels.
+
+Recipe notes:
+- maturin build modeled on packages/python-cryptography
+- `s3`/`cache-redis` default features removed (local build)
+- workspace `lto=true` + `opt-level=3` disabled (rustc 1.98 ICE)
+- libpython linked via patchelf (maturin doesn't link cdylib against libpython)
+- `__ANDROID_MIN_SDK_VERSION__=30` for tokenizers' esaxx-rs
+```
+
+## Upstream issues to file (while you're at it)
+
+| Issue | Where |
+|-------|-------|
+| sdist missing scanner.c / scanner.h | tree-sitter-python, tree-sitter-c-sharp, tree-sitter-lua, tree-sitter-typescript, tree-sitter-php |
+| grpcio setup.py: no `android` branch for c-ares config | grpc/grpc |
+| machine-uid 0.5.4: unconditional `pub use machine_id` | Hanaasagi/machine-uid |
+| `s3`/`cache-redis` as default features | volcengine/OpenViking |
 
 ## Full guide
 

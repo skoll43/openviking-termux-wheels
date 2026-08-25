@@ -1,83 +1,89 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# Termux package recipe: openviking (WIP — wheels strategy)
+# Termux package recipe: openviking
 #
-# Strategy: build all binary dependencies as wheels first (they have no
-# android wheels on PyPI), then install openviking itself with
-# --no-build-isolation. See ../GUIDE.md for the full rationale.
+# Modeled on packages/python-cryptography/build.sh — OpenViking is also a
+# maturin-built Python package with Rust extensions that must link libpython
+# on Android (see termux_step_post_make_install).
+#
+# ⚠️ DEPENDENCY NOTE: several of OpenViking's native dependencies do NOT yet
+# exist as termux packages. Before this recipe can build cleanly, the following
+# packages need their own recipes first (each needs the same libpython +
+# patchelf treatment):
+#   python-pydantic-core, python-tree-sitter, python-tree-sitter-language-pack,
+#   python-tree-sitter-python/javascript/typescript/java/cpp/rust/go/c-sharp/php/lua,
+#   python-orjson, python-watchfiles, python-fastuuid, python-jiter,
+#   python-rpds-py, python-xxhash, python-aiohttp, python-regex,
+#   python-cffi, python-markupsafe, python-argon2-cffi-bindings
+#
+# Until those exist, this recipe's TERMUX_PKG_DEPENDS / TARGET_DEPS will cause
+# pip to try cross-building them from source (very slow). See README.md for the
+# full bootstrap strategy.
 
 TERMUX_PKG_HOMEPAGE=https://openviking.ai
 TERMUX_PKG_DESCRIPTION="Agent-native context database (tiered memory stack, viking:// filesystem)"
 TERMUX_PKG_LICENSE="AGPL-3.0"
+TERMUX_PKG_LICENSE_FILE="LICENSE"
 TERMUX_PKG_MAINTAINER="@skoll43"
 TERMUX_PKG_VERSION="0.4.13"
-TERMUX_PKG_SRCURL="https://files.pythonhosted.org/packages/source/o/openviking/openviking-${TERMUX_PKG_VERSION}.tar.gz"
-TERMUX_PKG_DEPENDS="python, clang, cmake, rust, openssl, libxml2, libxslt, libjpeg-turbo, libpng, libwebp, libtiff, zlib, libffi, mold, patchelf"
+TERMUX_PKG_SRCURL="https://github.com/volcengine/OpenViking/archive/refs/tags/v${TERMUX_PKG_VERSION}.tar.gz"
+TERMUX_PKG_SHA256="TODO_REPLACE_WITH_SHA256_OF_TARBALL"  # sha256sum after download
 TERMUX_PKG_BUILD_IN_SRC=true
-TERMUX_PKG_PYTHON_COMMON_DEPS="setuptools setuptools-scm wheel maturin"
+# Existing heavy native deps in termux-packages:
+TERMUX_PKG_DEPENDS="python, python-grpcio, python-tokenizers, python-tiktoken, python-brotli, python-pillow, python-psutil, python-cryptography, python-lxml"
+# Build-time toolchain (maturin is the build backend; setuptools/setuptools-scm
+# are needed by openviking's pyproject build-system.requires):
+TERMUX_PKG_PYTHON_COMMON_BUILD_DEPS="maturin, wheel, setuptools, setuptools-scm"
+# Light pure-python runtime deps, bundled via pip (same approach as
+# python-cryptography bundling cffi). Heavy/missing native deps are handled by
+# TERMUX_PKG_DEPENDS once their own recipes exist.
+TERMUX_PKG_PYTHON_TARGET_DEPS="pydantic, pyyaml, httpx, openai, requests, fastapi, uvicorn, litellm, pdfplumber, scrapy, trafilatura, python-docx, python-pptx, openpyxl, ebooklib, apscheduler, jinja2, tabulate, protobuf, typer, opentelemetry-api, opentelemetry-sdk, loguru, argon2-cffi, mcp, pathspec, grep-ast"
 
 termux_step_pre_configure() {
-    # ---- rustc 1.98 ICE workarounds: NO -C target-cpu=native, NO LTO ----
-    export ANDROID_API_LEVEL=24
-    export CC=clang
-    export CXX=clang++
-    export CARGO_BUILD_JOBS=$(( $(nproc) / 2 ))
-    export CARGO_TARGET_DIR="$TERMUX_PKG_TMPDIR/cargo-target"
-    export CARGO_PROFILE_RELEASE_LTO=false
-    export CARGO_PROFILE_RELEASE_OPT_LEVEL=2
-    # ---- critical: link libpython into extensions (Py* data symbols) ----
-    export LDFLAGS="-L$TERMUX_PREFIX/lib -lpython${TERMUX_PYTHON_VERSION}"
-    export RUSTFLAGS="-C link-arg=-L$TERMUX_PREFIX/lib -C link-arg=-lpython${TERMUX_PYTHON_VERSION}"
-    export PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1
-    export CFLAGS="-I$TERMUX_PREFIX/include -O3 -D__ANDROID_MIN_SDK_VERSION__=30"
-    export CXXFLAGS="-I$TERMUX_PREFIX/include -O3 -D__ANDROID_MIN_SDK_VERSION__=30"
+	# ── rustc 1.98 ICE workarounds ────────────────────────────────────────
+	# OpenViking's workspace sets `lto = true` and `opt-level = 3` in
+	# [profile.release]; both ICE rustc 1.98 on aarch64-linux-android.
+	export CARGO_PROFILE_RELEASE_LTO=false
+	export CARGO_PROFILE_RELEASE_OPT_LEVEL=2
+
+	# ── drop the enterprise backends (phone build) ───────────────────────
+	# ragfs-python's default features are ["extension-module", "s3",
+	# "cache-redis"]. `s3` pulls the entire AWS SDK; `cache-redis` pulls a
+	# Redis client. Neither is needed for a local instance; the tiered
+	# L0/L1/L2 memory stack is not feature-gated.
+	sed -i 's/^lto = true/lto = false/; s/^opt-level = 3/opt-level = 2/' \
+		src/Cargo.toml
+	sed -i 's/^default = \["extension-module", "s3", "cache-redis"\]/default = ["extension-module"]/' \
+		src/crates/ragfs-python/Cargo.toml
+	sed -i 's/^features = \["s3"\]/features = []/' \
+		src/crates/ragfs-python/pyproject.toml
 }
 
-termux_step_make() {
-    local W="$TERMUX_PKG_TMPDIR/wheels"; mkdir -p "$W"
-
-    # --- C extensions ---
-    pip wheel --no-deps -w "$W" \
-        pyyaml==6.0.3 cffi==2.1.1 markupsafe==3.0.3 regex==2026.7.19 \
-        argon2-cffi-bindings==26.1.0 brotli==1.2.0 lxml==6.1.2 pillow==12.3.0 \
-        aiohttp==3.14.3 frozenlist==1.8.0 multidict==6.7.1 propcache==0.5.2 \
-        yarl==1.24.5 protobuf==7.36.0
-
-    # --- Rust extensions ---
-    pip wheel --no-deps -w "$W" \
-        maturin==1.15.0 pydantic-core==2.48.0 jiter==0.16.0 rpds-py==2026.6.3 \
-        cryptography==50.0.0 fastuuid==0.14.0 xxhash==4.0.1 tiktoken==0.14.0 \
-        tokenizers==0.23.1
-
-    # --- tree-sitter (3 need scanner.c, 2 need scanner.h — see GUIDE.md Step 8) ---
-    pip wheel --no-deps -w "$W" \
-        tree-sitter==0.26.0 tree-sitter-javascript==0.25.0 tree-sitter-java==0.23.5 \
-        tree-sitter-cpp==0.23.4 tree-sitter-rust==0.24.2 tree-sitter-go==0.25.0 \
-        tree-sitter-language-pack==1.15.8
-
-    # --- grpcio (patch setup.py: add android cares config branch) ---
-    local G="$TERMUX_PKG_TMPDIR/grpcio"; mkdir -p "$G"
-    pip download --no-deps --no-binary :all: grpcio==1.83.0 -d "$G"
-    tar xzf "$G"/grpcio-1.83.0.tar.gz -C "$G"
-    cd "$G/grpcio-1.83.0"
-    sed -i '/config_openbsd/a\
-if "android" in sys.platform:\
-    CARES_INCLUDE += (os.path.join("third_party", "cares", "config_android"),)' setup.py
-    pip wheel --no-deps --no-build-isolation -w "$W" .
-
-    # --- patched tree-sitter sdists ---
-    # (see GUIDE.md Step 8 — download scanner.c / scanner.h from upstream, rebuild)
+termux_step_configure() {
+	termux_setup_rust
+	export CARGO_BUILD_TARGET="${CARGO_TARGET_NAME}"
+	export PYO3_CROSS_LIB_DIR="${TERMUX_PREFIX}/lib"
+	export ANDROID_API_LEVEL="${TERMUX_PKG_API_LEVEL}"
+	# tokenizers / esaxx-rs needs API 30 for pthread_cond_clockwait:
+	export CFLAGS_${CARGO_TARGET_NAME//-/_}+=" -D__ANDROID_MIN_SDK_VERSION__=30"
+	export CXXFLAGS_${CARGO_TARGET_NAME//-/_}+=" -D__ANDROID_MIN_SDK_VERSION__=30"
 }
 
 termux_step_make_install() {
-    local W="$TERMUX_PKG_TMPDIR/wheels"
-    pip install --no-deps "$W"/*.whl
+	# The Python package lives in the src/ subdirectory of the workspace.
+	cd "${TERMUX_PKG_SRCDIR}/src"
+	export ANDROID_API_LEVEL="$TERMUX_PKG_API_LEVEL"
+	# --no-build-isolation: use the cross-built maturin, not a host one.
+	cross-pip install --no-build-isolation --no-deps . --prefix "$TERMUX_PREFIX"
+}
 
-    # ---- patch openviking sdist: drop s3/redis default features + LTO ----
-    cd "$TERMUX_PKG_SRCDIR"
-    sed -i 's/^lto = true/lto = false/; s/^opt-level = 3/opt-level = 2/' src/Cargo.toml
-    sed -i 's/^default = \["extension-module", "s3", "cache-redis"\]/default = ["extension-module"]/' src/crates/ragfs-python/Cargo.toml
-    sed -i 's/^features = \["s3"\]/features = []/' src/crates/ragfs-python/pyproject.toml
-
-    pip install --no-build-isolation --no-deps .
-    pip install --no-build-isolation .
+termux_step_post_make_install() {
+	# maturin does not link the cdylib against libpython (it assumes the
+	# symbols resolve from the process on Linux). On Android/bionic, Python
+	# *data* symbols (_Py_NoneStruct, PyExc_*, PyModule_Type) do NOT resolve
+	# from the main executable — the module must link libpython directly.
+	# Same fix as python-cryptography.
+	local SITE="${TERMUX_PREFIX}/lib/python${TERMUX_PYTHON_VERSION}/site-packages/openviking"
+	patchelf --add-needed "libpython${TERMUX_PYTHON_VERSION}.so" \
+		"${SITE}/storage/vectordb/engine/_native.abi3.so"
+	patchelf --add-needed "libpython${TERMUX_PYTHON_VERSION}.so" \
+		"${SITE}/lib/ragfs_python.abi3.so"
 }

@@ -8,6 +8,37 @@
 
 ---
 
+## TL;DR — Quick start (if you just want it working)
+
+If you don't want to read the whole guide, here is the shortest path that works.
+The rest of the document explains each step and every fix in detail.
+
+```bash
+# 1. One-time system setup
+pkg update && pkg install -y clang make cmake rust mold flang openssl libxml2 libxslt \
+  libjpeg-turbo libpng libwebp libtiff zlib libffi python
+# 2. 8 GB swap (or the phone OOM-kills compiles)
+dd if=/dev/zero of=$HOME/swapfile bs=1M count=8192 && chmod 600 $HOME/swapfile \
+  && mkswap $HOME/swapfile && swapon $HOME/swapfile
+# 3. Build env (see Step 3 — do NOT add -C target-cpu=native or LTO)
+source ~/build-env.sh
+# 4. Venv + build toolchain
+uv venv ~/openviking/.venv && uv pip install --python ~/openviking/.venv/bin/python \
+  pip setuptools setuptools-scm wheel
+# 5. Build the binary wheels one batch at a time (Steps 5–10), then install
+uv pip install --python ~/openviking/.venv/bin/python --no-build-isolation openviking
+# 6. Link libpython into openviking's own engine (Step 12)
+patchelf --add-needed libpython3.14.so ~/openviking/.venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so
+# 7. Configure + run
+openviking-server init && openviking-server doctor && openviking-server
+```
+
+> **Even faster:** download the prebuilt wheels from the
+> [GitHub Releases](https://github.com/skoll43/openviking-termux-wheels/releases)
+> and skip Steps 5–10 entirely — see [README.md](README.md).
+
+---
+
 ## Why All These Heavy Packages?
 
 OpenViking is an **agent-native context database** — a tiered memory stack (L0 abstract / L1 overview / L2 details) exposed as a `viking://` filesystem. Under the hood it needs:
@@ -357,6 +388,104 @@ Then verify and configure:
 - Build packages **one at a time** — parallel Rust builds OOM.
 - If a build dies, rerun — `CARGO_TARGET_DIR` resumes compiled Rust.
 - Don't write build outputs to `/tmp` (Android `/tmp` is read-only/`noexec`); use `$PREFIX/tmp` or `$HOME`.
+
+---
+
+## Troubleshooting (step-by-step diagnosis)
+
+If something fails, work through these in order. Each entry shows the exact
+error, what it means, and the one-line fix.
+
+### 1. "dlopen failed: cannot locate symbol PyExc_TypeError / PyModule_Type / _Py_NoneStruct"
+
+```text
+ImportError: dlopen failed: cannot locate symbol "PyExc_TypeError"
+            referenced by ".../_native.abi3.so"
+```
+
+**Meaning:** the extension references a Python *data* symbol, but on Android
+those only resolve if the module links `libpython3.14.so`.
+
+**Fix:** see Step 7. Confirm the link landed:
+
+```bash
+readelf -d .venv/lib/python3.14/site-packages/openviking/storage/vectordb/engine/_native.abi3.so | grep libpython
+# expect: NEEDED  Shared library: [libpython3.14.so]
+```
+
+If it's missing, `patchelf --add-needed libpython3.14.so <that-file>.so`.
+
+### 2. "rustc ICE" / "the compiler unexpectedly panicked" / `resolver_for_lowering_raw`
+
+**Meaning:** rustc 1.98 crashes on `aarch64-linux-android` when LTO
+(`linker-plugin-lto`) or `-C target-cpu=native` is used.
+
+**Fix:** in your build env make sure:
+
+```bash
+export RUSTFLAGS=""                 # no -C target-cpu=native
+export CARGO_PROFILE_RELEASE_LTO=false   # overrides projects that set lto=true
+export CARGO_PROFILE_RELEASE_OPT_LEVEL=2  # openviking's workspace sets 3
+```
+
+### 3. "android_lf.h file not found" (while pip builds `cmake`)
+
+**Meaning:** pip is trying to compile the `cmake` *package* from source (its
+vendored libarchive doesn't build on Android). You should never need the pip
+`cmake` package — use Termux's system `cmake`.
+
+**Fix:** `pkg install cmake`, and always build OpenViking with
+`--no-build-isolation` so the system cmake is used.
+
+### 4. "use of undeclared identifier 'pthread_cond_clockwait'"
+
+**Meaning:** tokenizers' `esaxx-rs` C++ needs API 30; the libc++ guard checks
+`__ANDROID_MIN_SDK_VERSION__` (not `__ANDROID_API__`).
+
+**Fix:** add to CFLAGS/CXXFLAGS:
+
+```bash
+-D__ANDROID_MIN_SDK_VERSION__=30
+```
+
+### 5. "use of unresolved module machine_id" (machine-uid crate)
+
+**Meaning:** upstream bug — `pub use machine_id::…` is unconditional but the
+module is only defined for a few OSes (not Android). See Step 10.
+
+**Fix:** patch the crate in `~/.cargo/registry/src/*/machine-uid-*/src/lib.rs`.
+
+### 6. "cannot locate symbol tree_sitter_*_external_scanner_*"
+
+**Meaning:** the grammar sdist is missing `scanner.c`; the wheel built without
+the external scanner. See Step 8.
+
+**Fix:** download `scanner.c` from the upstream grammar repo into `src/` and
+rebuild with `--no-build-isolation`.
+
+### 7. "ares_config.h not found" (grpcio)
+
+**Meaning:** grpcio's setup.py has no `android` branch for its c-ares config.
+See Step 9.
+
+### 8. Build dies with "Signal 9" / killed / OOM
+
+**Meaning:** parallel compiles exhausted RAM.
+
+**Fix:** build one package at a time, ensure the swapfile is active
+(`swapon --show`), and reduce `CARGO_BUILD_JOBS=4`.
+
+### 9. `openviking-server` runs but binds no port, no output
+
+**Meaning:** not a bug — there is no `~/.openviking/ov.conf` yet.
+
+**Fix:** run `openviking-server init` first, then `openviking-server doctor`.
+
+### 10. `uv venv` has no `pip`
+
+**Meaning:** uv's default venv is unseeded.
+
+**Fix:** `uv pip install --python .venv/bin/python pip`.
 
 ---
 
