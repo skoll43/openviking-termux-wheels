@@ -36,14 +36,21 @@ as separate termux packages (termux builds each package in isolation; pip
 cross-building them inside the OpenViking recipe is extremely slow and
 fragile).
 
-**Already in termux-packages** (declare as `TERMUX_PKG_DEPENDS`):
+**In official termux-packages** (declare as `TERMUX_PKG_DEPENDS`):
 
 ```
-python-grpcio, python-tokenizers, python-tiktoken, python-brotli,
-python-pillow, python-psutil, python-cryptography, python-lxml
+python-grpcio, python-brotli, python-pillow,
+python-psutil, python-cryptography, python-lxml
 ```
 
-**Missing — need their own recipes first** (each is a `maturin` or `setuptools`
+**TUR-only** (`termux-user-repository` — an official package CANNOT depend on
+these, so they also need official recipes first):
+
+```
+python-tokenizers, python-tiktoken
+```
+
+**Missing everywhere** (each is a `maturin` or `setuptools`
 build; each needs the same `patchelf --add-needed libpython` fix in
 `termux_step_post_make_install`):
 
@@ -81,6 +88,22 @@ opentelemetry-*, loguru, argon2-cffi, mcp, pathspec, grep-ast, … (see build.sh
 
 That is a *large* PR series. An alternative that maintainers sometimes accept:
 submit the whole set in one PR with a single commit per package.
+
+### Alternative route: TUR first, official later
+
+**TUR** ([termux-user-repository](https://github.com/termux-user-repository/tur))
+is the community repo with a lower acceptance bar — it already hosts
+`python-tokenizers` and `python-tiktoken`. Two possible strategies:
+
+1. **TUR-first**: submit the Tier 1 recipes + `openviking` to TUR (packages
+   live in `tur/<name>/`), get everything installable for users quickly, then
+   port the set to official termux-packages later.
+2. **Official-only**: land Tiers 1–4 in termux-packages directly (more
+   review, but the recipes are identical — only `TERMUX_PKG_MAINTAINER` and
+   the repo path change).
+
+TUR recipe layout (from `tur/python-tokenizers`): same `build.sh` format,
+`TERMUX_PKG_MAINTAINER="@termux-user-repository"`.
 
 ## How to submit (step by step)
 

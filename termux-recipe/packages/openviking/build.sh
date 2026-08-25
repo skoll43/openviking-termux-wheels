@@ -5,18 +5,23 @@
 # on Android (see termux_step_post_make_install).
 #
 # ⚠️ DEPENDENCY NOTE: several of OpenViking's native dependencies do NOT yet
-# exist as termux packages. Before this recipe can build cleanly, the following
-# packages need their own recipes first (each needs the same libpython +
-# patchelf treatment):
-#   python-pydantic-core, python-tree-sitter, python-tree-sitter-language-pack,
-#   python-tree-sitter-python/javascript/typescript/java/cpp/rust/go/c-sharp/php/lua,
-#   python-orjson, python-watchfiles, python-fastuuid, python-jiter,
-#   python-rpds-py, python-xxhash, python-aiohttp, python-regex,
-#   python-cffi, python-markupsafe, python-argon2-cffi-bindings
+# exist as official termux-packages. Repo status (verified Aug 2026):
 #
-# Until those exist, this recipe's TERMUX_PKG_DEPENDS / TARGET_DEPS will cause
-# pip to try cross-building them from source (very slow). See README.md for the
-# full bootstrap strategy.
+#   OFFICIAL termux-main:
+#     python-grpcio, python-brotli, python-pillow, python-psutil,
+#     python-cryptography, python-lxml   ✅ declare as TERMUX_PKG_DEPENDS
+#
+#   TUR ONLY (termux-user-repository — NOT usable as deps of an official pkg):
+#     python-tokenizers, python-tiktoken  ⚠️ need official recipes too
+#
+#   NOWHERE (each needs its own recipe first — Tier 1 scaffolded in ../packages):
+#     python-pydantic-core, python-tree-sitter, python-tree-sitter-language-pack,
+#     python-tree-sitter-python/javascript/typescript/java/cpp/rust/go/c-sharp/php/lua,
+#     python-orjson, python-watchfiles, python-fastuuid, python-jiter,
+#     python-rpds-py, python-xxhash, python-aiohttp, python-regex,
+#     python-cffi, python-markupsafe, python-argon2-cffi-bindings
+#
+# See README.md for the full bootstrap strategy (and the TUR alternative).
 
 TERMUX_PKG_HOMEPAGE=https://openviking.ai
 TERMUX_PKG_DESCRIPTION="Agent-native context database (tiered memory stack, viking:// filesystem)"
