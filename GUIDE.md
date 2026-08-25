@@ -762,6 +762,25 @@ The HTTP-based context injection still works (that's how you can see
 5. **termux-packages**: submit an `openviking` recipe (see `termux-recipe/`).
 6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
    processes should resolve the *real* node binary instead of `process.execPath`.
+---
+
+## Related Guides (aider-chat — the same tricks, applied to another heavy package)
+
+This guide's fixes (libpython-link, rustc 1.98 ICE workarounds,
+`__ANDROID_MIN_SDK_VERSION__`, wheel-first builds) were also applied to
+**aider-chat** on the same device:
+
+- **[aider-chat-termux-wheels GUIDE.md](https://github.com/skoll43/aider-chat-termux-wheels/blob/main/GUIDE.md)**
+  — the original Feb 2026 guide (Python 3.12, retag trick, tree-sitter-yaml fix).
+- **[UPDATE-2026.md](https://github.com/skoll43/aider-chat-termux-wheels/blob/main/UPDATE-2026.md)**
+  — the August 2026 update: aider **0.86.3.dev53 (git main)** on Python 3.14,
+  using `apt` prebuilt numpy/scipy/tokenizers, exact-pinned pure-python wheels,
+  and only ~15 source-built wheels. The same libpython-link discovery applies.
+
+Key takeaway shared by both: **check `pkg`/apt and PyPI pure wheels before
+building anything** — the heavy Rust/C builds are the only ones that genuinely
+need the source-build machinery in this guide.
+
 
 ---
 
