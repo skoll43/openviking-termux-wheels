@@ -749,6 +749,58 @@ The HTTP-based context injection still works (that's how you can see
 
 **Fix:** `~/Proyecto/fix-dsh-spawns.sh`, then restart `dsh web` (Part 2, §3–4).
 
+### 13. Semantic search always returns "No results found" / "Index 'default' does not exist"
+
+**Symptom:** memories are stored (files exist under the viking filesystem), the server
+reports healthy, but every search returns nothing, and the log floods with
+`Index 'default' does not exist` and
+`Error reading existing record before partial update: Strings must be encoded before hashing`.
+
+**Root cause:** OpenViking 0.4.13 calls `xxhash.xxh64("string")` with **str**
+arguments (`openviking/storage/vectordb/utils/str_to_uint64.py` and
+`qdrant_collection.py`). Python 3.14 removed the implicit str->bytes coercion
+in C extensions, so the xxhash build raises
+*"Strings must be encoded before hashing"* -> every vector-index write fails ->
+the index is never built -> recall is dead.
+
+**Fix (3 steps):**
+
+```bash
+# 1. Patch the two call sites to encode explicitly
+python3 - << 'PYEOF'
+import os
+base = os.path.expanduser("~/openviking/.venv/lib/python3.14/site-packages/openviking")
+for rel, old, new in [
+    ("storage/vectordb/utils/str_to_uint64.py",
+     'xxhash.xxh64(input_string).intdigest()',
+     'xxhash.xxh64(input_string.encode("utf-8", errors="surrogatepass")).intdigest()'),
+    ("storage/vectordb/collection/qdrant_collection.py",
+     'xxhash.xxh64_intdigest(str(term))',
+     'xxhash.xxh64_intdigest(str(term).encode("utf-8", errors="surrogatepass"))'),
+]:
+    p = os.path.join(base, rel)
+    s = open(p).read()
+    assert old in s, rel
+    open(p, "w").write(s.replace(old, new, 1))
+    print("patched", rel)
+PYEOF
+
+# 2. Recreate the vector store (created during the bug window -> has no index;
+#    the memory files live elsewhere and are untouched)
+run-openviking.sh stop
+rm -rf "$HOME/.openviking/data/vectordb"
+run-openviking.sh start
+
+# 3. Rebuild the semantic index from the existing memories
+URI="viking:"; URI="${URI}//user/default/memories"
+ov reindex "$URI" --mode semantic_and_vectors --wait true
+```
+
+Verify: `ov search "some phrase from a memory"` should now return ranked hits,
+and `find "$HOME/.openviking/data/vectordb/context/index" -type f` should show
+real index artifacts under `default/versions/.../vector_index/`.
+
+
 ---
 
 ## Contribution Targets
@@ -760,6 +812,11 @@ The HTTP-based context injection still works (that's how you can see
 3. **machine-uid**: `pub use machine_id` should be `#[cfg]`-gated.
 4. **openviking**: consider making `s3`/`cache-redis` opt-in, not default features.
 5. **termux-packages**: submit an `openviking` recipe (see `termux-recipe/`).
+7. **volcengine/OpenViking**: `str_to_uint64.py` / `qdrant_collection.py` pass
+   `str` to `xxhash` — breaks on Python 3.14 (implicit str->bytes coercion
+   removed). Fix: `.encode("utf-8", errors="surrogatepass")` before hashing.
+6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
+   processes should resolve the *real* node binary instead of `process.execPath`.
 6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
    processes should resolve the *real* node binary instead of `process.execPath`.
 ---
