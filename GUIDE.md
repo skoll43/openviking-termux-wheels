@@ -865,3 +865,35 @@ If this guide saved you hours of compilation, consider buying me a coffee:
 *OpenViking 0.4.13 confirmed working on Android aarch64*  
 *2026-08-25: DeepSeek Harness memory bundle wired in — config (Voyage + DeepSeek),
 tzdata fix, run/fix/ping helpers, home-screen shortcut, and the `grun` spawn fix.*
+
+---
+
+## 2026-08-26 Addendum: Upgrading to 0.4.16 (executed on-device)
+
+OpenViking **0.4.16** is live on this device (all doctor checks PASS, recall verified).
+Full execution notes: `~/Proyecto/openviking-upgrade-plan.md`. What changed vs 0.4.13:
+
+- **No final 0.4.16 on PyPI** — use the GitHub tag
+  `https://github.com/volcengine/OpenViking/archive/refs/tags/v0.4.16.tar.gz`.
+- **New build system**: `setup.py` (setuptools) orchestrates three native stages —
+  `cargo build --release` for the new Rust `ov` CLI (`crates/ov_cli` → `openviking/bin/ov`,
+  Python wrapper `openviking_cli.rust_cli`), `maturin build` for `ragfs-python`
+  (`crates/ragfs-python` → `openviking/lib/ragfs_python.abi3.so`), and CMake for the C++
+  engine (`src/` → `openviking/storage/vectordb/engine/_native.abi3.so`, vendored
+  leveldb/spdlog/krl in `third_party/`). Crates now live at top-level `crates/`.
+- **Build env needed additionally**: `OPENVIKING_VERSION=0.4.16`,
+  `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_OPENVIKING=0.4.16` (git archive has no scm metadata),
+  `OV_SKIP_STUDIO_BUILD=1` (skip the web-studio vite build; /studio simply isn't mounted).
+- **Stale-cargo-cache mtime trap**: GitHub tag archives carry commit-date mtimes, which
+  can be OLDER than fingerprints recorded by a previous build in the shared
+  `CARGO_TARGET_DIR` — cargo then reuses stale rlibs of path-deps (ragfs-python failed
+  with `no field 'lease_ref' on PathLockHandoffRef`). Fix: `find <checkout> -type f -exec
+  touch {} +` before building.
+- **Patches (moved paths)**: root `Cargo.toml` `[profile.release]` `lto=false opt-level=2`;
+  `crates/ragfs-python/Cargo.toml` `default=["extension-module"]`;
+  `crates/ragfs-python/pyproject.toml` `[tool.maturin] features=[]`. machine-uid pin
+  still 0.5.4 (cache patch valid). Local xxhash patch dropped (fixed in 0.4.15).
+- **patchelf**: only the CMake-built `_native.abi3.so` needs `--add-needed libpython3.14.so`;
+  the maturin-built ragfs .so already links libpython.
+- All 0.4.16 Python deps (scrapy, pdfplumber, trafilatura, openviking-sdk, litellm, …)
+  were already satisfied by the 0.4.13 venv.
