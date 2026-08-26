@@ -800,6 +800,13 @@ Verify: `ov search "some phrase from a memory"` should now return ranked hits,
 and `find "$HOME/.openviking/data/vectordb/context/index" -type f` should show
 real index artifacts under `default/versions/.../vector_index/`.
 
+> **Already fixed upstream** — issue [#4011](https://github.com/volcengine/OpenViking/issues/4011)
+> (closed 2026-08-25), fix PRs [#3995](https://github.com/volcengine/OpenViking/pull/3995),
+> [#3971](https://github.com/volcengine/OpenViking/pull/3971),
+> [#4033](https://github.com/volcengine/OpenViking/pull/4033) — same
+> `.encode("utf-8")` fix. If you can, **upgrade to openviking >= 0.4.14**
+> instead of carrying the local patch; the patch above is only needed on 0.4.13.
+
 
 ---
 
@@ -812,9 +819,12 @@ real index artifacts under `default/versions/.../vector_index/`.
 3. **machine-uid**: `pub use machine_id` should be `#[cfg]`-gated.
 4. **openviking**: consider making `s3`/`cache-redis` opt-in, not default features.
 5. **termux-packages**: submit an `openviking` recipe (see `termux-recipe/`).
-7. **volcengine/OpenViking**: `str_to_uint64.py` / `qdrant_collection.py` pass
-   `str` to `xxhash` — breaks on Python 3.14 (implicit str->bytes coercion
-   removed). Fix: `.encode("utf-8", errors="surrogatepass")` before hashing.
+7. ~~**volcengine/OpenViking**~~ — the xxhash str bug is **already fixed upstream**
+   (issue [#4011](https://github.com/volcengine/OpenViking/issues/4011), PRs
+   [#3995](https://github.com/volcengine/OpenViking/pull/3995) /
+   [#3971](https://github.com/volcengine/OpenViking/pull/3971) /
+   [#4033](https://github.com/volcengine/OpenViking/pull/4033)); upgrade to
+   openviking >= 0.4.14.
 6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
    processes should resolve the *real* node binary instead of `process.execPath`.
 6. **DeepSeek Harness / grun**: when running node through a glibc loader, child
