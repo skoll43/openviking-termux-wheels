@@ -2,8 +2,8 @@
 
 > **Status: ✅ Working**  
 > Device: Xiaomi Redmi 12 5G (aarch64, 6 cores, 7.3 GB RAM, 8 GB swap)  
-> OpenViking: 0.4.13 · Python 3.14.6 · rustc 1.98.0 · uv · DSH 0.1.1-rc.2  
-> Last updated: 2026-08-25 (memory bundle wired into `dsh web`)
+> OpenViking: 0.4.16 · Python 3.14.6 · rustc 1.98.0 · uv · DSH 0.1.1-rc.2  
+> Last updated: 2026-08-26 (0.4.13 → 0.4.16 upgrade; see the addendum at the bottom)
 
 ---
 
@@ -604,7 +604,7 @@ Final architecture:
 dsh web (profile web)
   └─ @openviking/dsh-memory-plugin   ← context injection + capture + recall
        └─ MCP stdio proxy (grun fix) ← mcp__openviking__* (13 tools)
-            └─ openviking-server 0.4.13 @ 127.0.0.1:1933
+            └─ openviking-server 0.4.16 @ 127.0.0.1:1933
                  ├─ voyage-4-lite (embeddings)
                  ├─ deepseek-chat (summaries / "VLM")
                  └─ ~/.openviking/data (persistent memory vault)
@@ -862,7 +862,7 @@ If this guide saved you hours of compilation, consider buying me a coffee:
 ---
 
 *Document started: August 24, 2026*  
-*OpenViking 0.4.13 confirmed working on Android aarch64*  
+*OpenViking 0.4.13 confirmed working on Android aarch64 (historical — device now runs 0.4.16)*  
 *2026-08-25: DeepSeek Harness memory bundle wired in — config (Voyage + DeepSeek),
 tzdata fix, run/fix/ping helpers, home-screen shortcut, and the `grun` spawn fix.*
 
