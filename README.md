@@ -1,6 +1,6 @@
 # OpenViking Termux Wheels
 
-Pre-built Python wheels for **OpenViking 0.4.13** on Termux (Android aarch64, Python 3.14).
+Pre-built Python wheels for **OpenViking 0.4.13 / 0.4.16** on Termux (Android aarch64, Python 3.14).
 
 No compilation needed — the wheels are built and verified on-device. Install in minutes instead of hours.
 
@@ -52,6 +52,8 @@ export LDFLAGS="-L$PREFIX/lib -lpython3.14"
 uv pip install --python .venv/bin/python --no-build-isolation openviking
 ```
 
+> PyPI has no final 0.4.16 release (only 0.4.13 and dev pre-releases), so `uv pip install openviking` installs 0.4.13. To install 0.4.16, build from the GitHub tag v0.4.16 source archive instead, and see GUIDE.md's "2026-08-26 Addendum" for the exact env vars and patchelf step.
+
 > OpenViking's own Rust engine still compiles from source (it's the package
 > itself), but all of its heavy dependencies come from the prebuilt wheels.
 
@@ -91,4 +93,3 @@ If this saved you hours of compilation, consider buying me a coffee:
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/Lukl)
 
 <https://www.buymeacoffee.com/Lukl>
-
