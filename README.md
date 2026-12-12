@@ -1,10 +1,25 @@
 # OpenViking Termux Wheels
 
-Pre-built Python wheels for **OpenViking 0.4.13 / 0.4.16** on Termux (Android aarch64, Python 3.14).
+Prebuilt Python wheels for native Termux on Android ARM64 with Python 3.14. The 0.5.8 prerelease includes OpenViking itself. The older 0.4.13 release supplies dependency bundles for a source build.
 
-The release bundles provide prebuilt dependency wheels. OpenViking itself builds from source on Termux.
+## OpenViking 0.5.8 prerelease
 
-## Prerequisites
+Download the five individual wheels and `SHA256SUMS` into an empty directory. The release includes OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5, and Tree-sitter PHP 0.24.1. [OpenViking 0.5.8 prerelease](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
+
+From the download directory, verify the files and install them into a separate test environment based on a working OpenViking installation. Replace `/path/to/test-venv` with the path to that environment. Pip resolves the remaining dependencies, which may require native compilation on Termux.
+
+```sh
+sha256sum -c SHA256SUMS &&
+  /path/to/test-venv/bin/python -m pip install --upgrade ./*.whl &&
+  /path/to/test-venv/bin/python -m pip check &&
+  /path/to/test-venv/bin/ov --version
+```
+
+The test used an existing OpenViking 0.4.16 environment as its base. OpenViking 0.5.8 passed `pip check` and returned HTTP 200 from `/health` with temporary storage. Clean installs, data migration, and DeepSeek Harness memory integration are unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
+
+## OpenViking 0.4.13 source build
+
+### Prerequisites
 
 ```bash
 pkg update && pkg upgrade -y
@@ -12,7 +27,7 @@ pkg install python unzip curl -y
 pip install uv
 ```
 
-## Installation
+### Installation
 
 **1. Create a virtual environment**
 
@@ -25,14 +40,15 @@ source .venv/bin/activate
 
 **2. Download the wheels**
 
-Download all four `.zip` files from the [Releases page](https://github.com/skoll43/openviking-termux-wheels/releases) into a `wheels/` directory:
+Download all four `.zip` files from the [v0.4.13 release](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13) into a `wheels/` directory:
 
 ```bash
 mkdir wheels && cd wheels
-curl -LO <release-url>/openviking-termux-core-py314.zip
-curl -LO <release-url>/openviking-termux-rust-py314.zip
-curl -LO <release-url>/openviking-termux-treesitter-py314.zip
-curl -LO <release-url>/openviking-termux-heavy-py314.zip
+release_url=https://github.com/skoll43/openviking-termux-wheels/releases/download/v0.4.13
+curl -LO "$release_url/openviking-termux-core-py314.zip"
+curl -LO "$release_url/openviking-termux-rust-py314.zip"
+curl -LO "$release_url/openviking-termux-treesitter-py314.zip"
+curl -LO "$release_url/openviking-termux-heavy-py314.zip"
 unzip -o '*.zip'
 cd ..
 ```
@@ -65,7 +81,7 @@ openviking-server init       # pick provider (Volcengine/OpenAI/Ollama...)
 openviking-server            # start on 127.0.0.1:1933
 ```
 
-## Wheel sets
+### v0.4.13 wheel sets
 
 | Zip | Contents |
 |-----|----------|
@@ -80,15 +96,10 @@ Want to build everything yourself (or fix a wheel for a different Python)?
 See **[GUIDE.md](GUIDE.md)** — it documents every patch and workaround,
 including the libpython-link fix that makes these wheels importable at all.
 
-## Experimental OpenViking 0.5.8 build
-
-The Android CLI has been built and verified with `ov --version`. The Android wheels for OpenViking and LiteLLM 1.103.10 built successfully and passed dependency checks in a test environment. After adding the Termux libpython linkage, the server started and returned HTTP 200 at `/health` with temporary storage. The [Spanish Termux guide](GUIA-TERMUX.md) records the build steps and the DeepSeek Harness memory plugin update.
-
 ## Notes
 
 - Wheels are tagged `android_24_arm64_v8a` and require **Python 3.14**.
-- `s3`/`cache-redis` storage backends are not compiled in (phone build); the
-  core tiered memory stack is fully functional.
+- The 0.4.13 phone build supports the core tiered memory stack and omits the `s3` and `cache-redis` storage backends.
 
 ## ☕ Support
 

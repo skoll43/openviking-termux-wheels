@@ -9,6 +9,21 @@ Registro de una actualización en Termux nativo con Android ARM64, API 24 como o
 | Servidor OpenViking | 0.4.16 sigue instalado y respondió HTTP 200 en `/health` con almacenamiento temporal. El CLI 0.5.8 ya reporta su versión. Las ruedas de 0.5.8 y LiteLLM 1.103.10 ya se generaron para Android. La instalación de prueba de 0.5.8 pasó `pip check` y respondió HTTP 200 en `/health` tras el ajuste de enlace que se documenta abajo. |
 | Dependencias para 0.5.8 | Se generaron las ruedas para Android de `tree-sitter-php` 0.24.1, `tree-sitter-rust` 0.24.0, `tree-sitter-c-sharp` 0.23.1 y `tree-sitter-language-pack` 1.13.3. También se generó la rueda de RapidFuzz 3.14.7 en Python puro. |
 
+## Instalar las ruedas publicadas de OpenViking 0.5.8
+
+Descarga las cinco ruedas individuales y `SHA256SUMS` en un directorio vacío. La prepublicación incluye OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5 y Tree-sitter PHP 0.24.1. [Descargas de OpenViking 0.5.8](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
+
+Ejecuta los comandos desde el directorio de descarga. Sustituye `/ruta/al/venv-de-prueba` por un entorno virtual de prueba separado que ya tenga una instalación funcional de OpenViking. Pip resuelve las demás dependencias y puede compilarlas en Termux.
+
+```sh
+sha256sum -c SHA256SUMS &&
+  /ruta/al/venv-de-prueba/bin/python -m pip install --upgrade ./*.whl &&
+  /ruta/al/venv-de-prueba/bin/python -m pip check &&
+  /ruta/al/venv-de-prueba/bin/ov --version
+```
+
+La prueba partió de 0.4.16 y usó almacenamiento temporal. Queda pendiente validar una instalación desde cero, la migración de datos y la integración de memoria con DSH.
+
 ## Cuándo hace falta el servidor
 
 `dsh web` puede arrancar por sí solo. Para usar la memoria, el plugin necesita una instancia accesible de OpenViking, ya sea local o remota. La documentación del plugin 1.0.5 no fija una versión mínima del servidor. Las funciones que dependen de herramientas específicas, como la búsqueda de reglas, requieren que el servidor las anuncie en `/mcp`. Comprueba las funciones que necesitas antes de intentar la compilación nativa de 0.5.8. [Requisitos del plugin de memoria](https://github.com/volcengine/OpenViking/tree/main/examples/dsh-memory-plugin#requirements)
