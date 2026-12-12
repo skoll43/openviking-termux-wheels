@@ -1,11 +1,9 @@
-# OpenViking y DeepSeek Harness en Termux
+# OpenViking en Termux
 
-Registro de una actualización en Termux nativo con Android ARM64, API 24 como objetivo de compilación y Python 3.14. El entorno ya tenía instalado `dsh` y un entorno virtual funcional de OpenViking en `~/openviking/.venv`.
+Registro de una actualización en Termux nativo con Android ARM64, API 24 como objetivo de compilación y Python 3.14. La instalación de referencia usaba un entorno virtual funcional de OpenViking en `~/openviking/.venv`.
 
 | Componente | Resultado comprobado |
 | --- | --- |
-| Plugin de memoria del perfil web | Actualizado de 0.2.1 a 1.0.5. `dsh` 0.2.2-rc.5 dejó de rechazarlo por incompatibilidad de versión. |
-| Perfil web existente | Los paquetes de agentes, sesiones y herramientas de 0.1.0-rc.8 siguen bloqueando el arranque y la activación del plugin. |
 | Servidor OpenViking | 0.4.16 sigue instalado y respondió HTTP 200 en `/health` con almacenamiento temporal. El CLI 0.5.8 ya reporta su versión. Las ruedas de 0.5.8 y LiteLLM 1.103.10 ya se generaron para Android. La instalación de prueba de 0.5.8 pasó `pip check` y respondió HTTP 200 en `/health` tras el ajuste de enlace que se documenta abajo. |
 | Dependencias para 0.5.8 | Se generaron las ruedas para Android de `tree-sitter-php` 0.24.1, `tree-sitter-rust` 0.24.0, `tree-sitter-c-sharp` 0.23.1 y `tree-sitter-language-pack` 1.13.3. También se generó la rueda de RapidFuzz 3.14.7 en Python puro. |
 
@@ -26,34 +24,7 @@ En Termux, `tzdata` proporciona a Python la base de datos de zonas horarias. Sin
 
 Las ruedas publicadas pasaron `pip check` en un entorno nuevo de Python 3.14 con ruedas auxiliares de Termux y dependencias compatibles. El servidor respondió HTTP 200 en `/health` con almacenamiento temporal. La prepublicación incluye la rueda de TypeScript que se usó en la prueba. El archivo fuente de PyPI para `tree-sitter-typescript==0.23.2` no se pudo compilar en Termux porque carecía de `common/scanner.h`. Si pip no puede compilar `fastuuid==0.14.0`, usa la rueda del archivo `rust` de la versión anterior. Extrae las ruedas necesarias en otro directorio y pásalo a pip con `--find-links`. Otras dependencias pueden requerir compilación. [Ruedas de la versión anterior](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
 
-Queda pendiente verificar la migración de datos y la integración de memoria con DSH.
-
-## Cuándo hace falta el servidor
-
-`dsh web` puede arrancar por sí solo. Para usar la memoria, el plugin necesita una instancia accesible de OpenViking, ya sea local o remota. La documentación del plugin 1.0.5 no fija una versión mínima del servidor. Las funciones que dependen de herramientas específicas, como la búsqueda de reglas, requieren que el servidor las anuncie en `/mcp`. Comprueba las funciones que necesitas antes de intentar la compilación nativa de 0.5.8. [Requisitos del plugin de memoria](https://github.com/volcengine/OpenViking/tree/main/examples/dsh-memory-plugin#requirements)
-
-## Actualizar el plugin del perfil web
-
-Con `dsh` disponible en el PATH, guarda una copia del perfil y actualiza el paquete.
-
-```sh
-state="${DSH_HOME:-$HOME/.dsh}"
-backup=$(mktemp -d "$state/web-plugin-backup.XXXXXX") &&
-  cp -a "$state/profiles/web" "$backup/web" &&
-  dsh plugin --profile web add @openviking/dsh-memory-plugin@1.0.5 --save-exact
-node -p 'require(process.argv[1]).version' \
-  "$state/profiles/web/node_modules/@openviking/dsh-memory-plugin/package.json"
-```
-
-La última línea debe mostrar `1.0.5`. Si el registro de arranque contiene `startup failed` y sigue mostrando agentes, sesiones o herramientas de 0.1.0-rc.8, el perfil necesita una migración de sus plugins principales. En el entorno examinado, paquetes de esa versión en `profiles/web/node_modules/@deepseek-ai` tenían prioridad sobre los paquetes 0.2.2-rc.5 disponibles en `profiles/node_modules/@deepseek-ai`. [Documentación del plugin de memoria](https://github.com/volcengine/OpenViking/tree/main/examples/dsh-memory-plugin)
-
-Para comprobar el runtime independientemente del perfil anterior, inicia una instancia con un directorio temporal. Abre manualmente la URL que imprime el proceso. La URL contiene un token de sesión, así que omítela al compartir los registros.
-
-```sh
-DSH_HOME="$(mktemp -d)" dsh web --no-open
-```
-
-El perfil limpio levantó el servidor local y devolvió HTTP 303 en la URL inicial. `--no-open` evita el fallo del lanzador automático en Termux. Tras instalar el plugin en un perfil de prueba, el servidor web también arrancó, pero el subproceso MCP del plugin falló con `invalid ELF header`. El lanzador basado en `grun` hacía que `process.execPath` apuntara al cargador de glibc. Eliminar `LD_PRELOAD` al invocar directamente el binario de Node corrigió la ruta devuelta por `process.execPath` en una prueba puntual. La integración MCP completa queda pendiente.
+Queda pendiente verificar la migración de datos.
 
 ## Preparar las ruedas para OpenViking 0.5.8
 

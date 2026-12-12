@@ -19,7 +19,7 @@ On Termux, install `tzdata` in the virtual environment so Python can find its ti
 
 The published wheels passed `pip check` and the server returned HTTP 200 from `/health` in a fresh Python 3.14 environment using supplemental Termux wheels, compatible dependency versions, and temporary storage. The release includes the tested TypeScript wheel because the PyPI source archive for `tree-sitter-typescript==0.23.2` failed to build on Termux without `common/scanner.h`. For `fastuuid==0.14.0`, use the wheel from the older `rust` bundle if pip cannot build it. Extract the needed wheels to a separate directory and pass it to pip with `--find-links`. Other dependencies may still need compilation. [Older Termux wheel bundles](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
 
-Data migration and DeepSeek Harness memory integration remain unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
+Data migration remains unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
 
 ## OpenViking 0.4.13 source build
 
