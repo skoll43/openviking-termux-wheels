@@ -4,7 +4,7 @@ Prebuilt Python wheels for native Termux on Android ARM64 with Python 3.14. The 
 
 ## OpenViking 0.5.8 prerelease
 
-Download the five individual wheels and `SHA256SUMS` into an empty directory. The release includes OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5, and Tree-sitter PHP 0.24.1. [OpenViking 0.5.8 prerelease](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
+Download the six individual wheels and `SHA256SUMS` into an empty directory. The release includes OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5, Tree-sitter PHP 0.24.1, and Tree-sitter TypeScript 0.23.2. [OpenViking 0.5.8 prerelease](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
 
 From the download directory, verify the files and install them into a separate test environment based on a working OpenViking installation. Replace `/path/to/test-venv` with the path to that environment. Pip resolves the remaining dependencies, which may require native compilation on Termux.
 
@@ -17,7 +17,7 @@ sha256sum -c SHA256SUMS &&
 
 On Termux, install `tzdata` in the virtual environment so Python can find its timezone database. Without it, a fresh environment can pass `pip check` and still raise `ZoneInfoNotFoundError` at startup.
 
-The published wheels passed `pip check` and the server returned HTTP 200 from `/health` in a fresh Python 3.14 environment using supplemental Termux wheels, compatible dependency versions, and temporary storage. An empty-cache install from the five downloads failed while compiling `tree-sitter-typescript==0.23.2` because the source archive lacked `common/scanner.h`. The matching TypeScript wheel is in the older `treesitter` bundle, and `fastuuid==0.14.0` is in its `rust` bundle. Extract the needed wheels to a separate directory and pass it to pip with `--find-links`. Other dependencies may still need compilation. [Older Termux wheel bundles](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
+The published wheels passed `pip check` and the server returned HTTP 200 from `/health` in a fresh Python 3.14 environment using supplemental Termux wheels, compatible dependency versions, and temporary storage. The release includes the tested TypeScript wheel because the PyPI source archive for `tree-sitter-typescript==0.23.2` failed to build on Termux without `common/scanner.h`. For `fastuuid==0.14.0`, use the wheel from the older `rust` bundle if pip cannot build it. Extract the needed wheels to a separate directory and pass it to pip with `--find-links`. Other dependencies may still need compilation. [Older Termux wheel bundles](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
 
 Data migration and DeepSeek Harness memory integration remain unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
 

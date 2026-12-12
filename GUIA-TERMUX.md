@@ -11,7 +11,7 @@ Registro de una actualización en Termux nativo con Android ARM64, API 24 como o
 
 ## Instalar las ruedas publicadas de OpenViking 0.5.8
 
-Descarga las cinco ruedas individuales y `SHA256SUMS` en un directorio vacío. La prepublicación incluye OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5 y Tree-sitter PHP 0.24.1. [Descargas de OpenViking 0.5.8](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
+Descarga las seis ruedas individuales y `SHA256SUMS` en un directorio vacío. La prepublicación incluye OpenViking 0.5.8, LiteLLM 1.103.10, Tree-sitter Language Pack 1.13.3, Firecrawl AnyDoc 0.2.5, Tree-sitter PHP 0.24.1 y Tree-sitter TypeScript 0.23.2. [Descargas de OpenViking 0.5.8](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.5.8-termux.1)
 
 Ejecuta los comandos desde el directorio de descarga. Sustituye `/ruta/al/venv-de-prueba` por un entorno virtual de prueba separado que ya tenga una instalación funcional de OpenViking. Pip resuelve las demás dependencias y puede compilarlas en Termux.
 
@@ -24,7 +24,7 @@ sha256sum -c SHA256SUMS &&
 
 En Termux, `tzdata` proporciona a Python la base de datos de zonas horarias. Sin ese paquete, un entorno nuevo puede pasar `pip check` y fallar al arrancar con `ZoneInfoNotFoundError`.
 
-Las ruedas publicadas pasaron `pip check` en un entorno nuevo de Python 3.14 con ruedas auxiliares de Termux y dependencias compatibles. El servidor respondió HTTP 200 en `/health` con almacenamiento temporal. La instalación con caché vacía falló al compilar `tree-sitter-typescript==0.23.2` porque el archivo fuente carecía de `common/scanner.h`. El archivo `treesitter` de la versión anterior incluye la rueda de TypeScript y el archivo `rust` incluye `fastuuid==0.14.0`. Extrae las ruedas necesarias en otro directorio y pásalo a pip con `--find-links`. Otras dependencias pueden requerir compilación. [Ruedas de la versión anterior](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
+Las ruedas publicadas pasaron `pip check` en un entorno nuevo de Python 3.14 con ruedas auxiliares de Termux y dependencias compatibles. El servidor respondió HTTP 200 en `/health` con almacenamiento temporal. La prepublicación incluye la rueda de TypeScript que se usó en la prueba. El archivo fuente de PyPI para `tree-sitter-typescript==0.23.2` no se pudo compilar en Termux porque carecía de `common/scanner.h`. Si pip no puede compilar `fastuuid==0.14.0`, usa la rueda del archivo `rust` de la versión anterior. Extrae las ruedas necesarias en otro directorio y pásalo a pip con `--find-links`. Otras dependencias pueden requerir compilación. [Ruedas de la versión anterior](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
 
 Queda pendiente verificar la migración de datos y la integración de memoria con DSH.
 
