@@ -10,12 +10,16 @@ From the download directory, verify the files and install them into a separate t
 
 ```sh
 sha256sum -c SHA256SUMS &&
-  /path/to/test-venv/bin/python -m pip install --upgrade ./*.whl &&
+  /path/to/test-venv/bin/python -m pip install --upgrade ./*.whl tzdata &&
   /path/to/test-venv/bin/python -m pip check &&
   /path/to/test-venv/bin/ov --version
 ```
 
-The test used an existing OpenViking 0.4.16 environment as its base. OpenViking 0.5.8 passed `pip check` and returned HTTP 200 from `/health` with temporary storage. Clean installs, data migration, and DeepSeek Harness memory integration are unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
+On Termux, install `tzdata` in the virtual environment so Python can find its timezone database. Without it, a fresh environment can pass `pip check` and still raise `ZoneInfoNotFoundError` at startup.
+
+The published wheels passed `pip check` and the server returned HTTP 200 from `/health` in a fresh Python 3.14 environment using supplemental Termux wheels, compatible dependency versions, and temporary storage. An empty-cache install from the five downloads failed while compiling `tree-sitter-typescript==0.23.2` because the source archive lacked `common/scanner.h`. The matching TypeScript wheel is in the older `treesitter` bundle, and `fastuuid==0.14.0` is in its `rust` bundle. Extract the needed wheels to a separate directory and pass it to pip with `--find-links`. Other dependencies may still need compilation. [Older Termux wheel bundles](https://github.com/skoll43/openviking-termux-wheels/releases/tag/v0.4.13)
+
+Data migration and DeepSeek Harness memory integration remain unverified. [Spanish Termux build guide](GUIA-TERMUX.md)
 
 ## OpenViking 0.4.13 source build
 
