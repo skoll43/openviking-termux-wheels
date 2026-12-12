@@ -2,7 +2,7 @@
 
 Pre-built Python wheels for **OpenViking 0.4.13 / 0.4.16** on Termux (Android aarch64, Python 3.14).
 
-No compilation needed — the wheels are built and verified on-device. Install in minutes instead of hours.
+The release bundles provide prebuilt dependency wheels. OpenViking itself builds from source on Termux.
 
 ## Prerequisites
 
@@ -49,10 +49,10 @@ pip install --no-deps wheels/*.whl
 pkg install cmake
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_OPT_LEVEL=2
 export LDFLAGS="-L$PREFIX/lib -lpython3.14"
-uv pip install --python .venv/bin/python --no-build-isolation openviking
+uv pip install --python .venv/bin/python --no-build-isolation openviking==0.4.13
 ```
 
-> PyPI has no final 0.4.16 release (only 0.4.13 and dev pre-releases), so `uv pip install openviking` installs 0.4.13. To install 0.4.16, build from the GitHub tag v0.4.16 source archive instead, and see GUIDE.md's "2026-08-26 Addendum" for the exact env vars and patchelf step.
+> This command pins the version covered by the published v0.4.13 bundles. To build 0.4.16, follow the “2026-08-26 Addendum” in [GUIDE.md](GUIDE.md), which uses the upstream source archive.
 
 > OpenViking's own Rust engine still compiles from source (it's the package
 > itself), but all of its heavy dependencies come from the prebuilt wheels.
@@ -79,6 +79,10 @@ openviking-server            # start on 127.0.0.1:1933
 Want to build everything yourself (or fix a wheel for a different Python)?
 See **[GUIDE.md](GUIDE.md)** — it documents every patch and workaround,
 including the libpython-link fix that makes these wheels importable at all.
+
+## Experimental OpenViking 0.5.8 build
+
+The Android CLI has been built and verified with `ov --version`. The Android wheels for OpenViking and LiteLLM 1.103.10 built successfully and passed dependency checks in a test environment. After adding the Termux libpython linkage, the server started and returned HTTP 200 at `/health` with temporary storage. The [Spanish Termux guide](GUIA-TERMUX.md) records the build steps and the DeepSeek Harness memory plugin update.
 
 ## Notes
 
